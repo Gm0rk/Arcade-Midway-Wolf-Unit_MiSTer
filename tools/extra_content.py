@@ -23,7 +23,7 @@
 #  Counts and lists in the sections (Kombat Kodes, fighters, secret players,
 #  codes) are written by hand; when a feature is added or removed, update
 #  Extra-Content.md, run --write, and update the other places that name it
-#  (README, the game page's own sections, Testing.md, CHANGELOG.md).
+#  (README, the game page's own sections, CHANGELOG.md).
 # ============================================================================
 import os
 import re
