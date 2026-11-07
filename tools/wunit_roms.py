@@ -11,7 +11,8 @@
 #                      and the Kombat Kode player's state variable
 #                      (kode_state, a main RAM word; 0: none)
 #
-#  Usage: wunit_roms.py --mame MAME_SRC --roms ROMDIR --out DIR set [set...]
+#  Usage: wunit_roms.py --mame MAME_SRC --roms ROMDIR [--hbmame DIR] --out DIR set [set...]
+#  (--hbmame: the folder with the HBMAME hacks' zips, for umk3tag and umk3p)
 #
 #  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 # ============================================================================
@@ -30,14 +31,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mame", required=True)
     ap.add_argument("--roms", required=True)
+    ap.add_argument("--hbmame", help="the hacks' zips (games/hbmame)")
     ap.add_argument("--out", required=True)
     ap.add_argument("sets", nargs="+")
     args = ap.parse_args()
 
     src = mra_gen.strip_comments(open(os.path.join(args.mame, mra_gen.DRIVER), encoding="utf-8").read())
     romsets = mra_gen.parse_roms(src)
-    games = {g.name: g for g in mra_gen.parse_games(src)}
-    files = mra_gen.RomFiles(args.roms)
+    gamelist = mra_gen.parse_games(src)
+    mra_gen.add_hacks(romsets, gamelist)
+    games = {g.name: g for g in gamelist}
+    files = mra_gen.RomFiles(args.roms, *([args.hbmame] if args.hbmame else []))
     os.makedirs(args.out, exist_ok=True)
 
     for name in args.sets:
