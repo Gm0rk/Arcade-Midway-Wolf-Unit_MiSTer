@@ -72,7 +72,7 @@ localparam CONF_STR = {
 	"P1O[5:3],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"P1O[7:6],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"P1-;",
-	"P1O[15:14],Video Timing,Native 54.7Hz,57Hz,60Hz;",
+	"P1O[14],Video Timing,Native 54.7Hz,57Hz;",
 	"P1O[101],CRT Adjust,Off,On;",
 	"H1P1O[102],CRT Auto-Width,Off,On;",
 	"H1P1O[100:96],CRT H-Size,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
@@ -1081,7 +1081,7 @@ midway_wunit board
 	.io_remap       (cfg_io_remap),
 	.pal_ring       (cfg_pal_ring),
 	.prog_base      (prog_alt ? cfg_alt[11:0] : 12'd0),
-	.vtiming        (status[15:14]),    // 54.7 / 57 / 60 Hz frames (see midway_wunit.sv)
+	.vtiming        (status[14]),       // 54.7 / 57 Hz frames (see midway_wunit.sv)
 
 	.in0            (~(in0 | macro_press | kode_press0 | fin_press0)),
 	.in1            (~(in1 | kode_press1 | fin_press1)),
