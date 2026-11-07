@@ -1,8 +1,49 @@
 # Changelog
 
-What changed in the Arcade-Midway-Wolf-Unit core, newest build first. Each build's changes are grouped by type: **Added**, **Changed**, **Fixed**, **Removed**, **Docs & tools**. Per-file detail for every build is in [COMMIT.md](COMMIT.md); hardware test results are tracked in [docs/Testing.md](docs/Testing.md).
+What changed in the Arcade-Midway-Wolf-Unit core, newest build first. Each build's changes are grouped by type: **Added**, **Changed**, **Fixed**, **Removed**, **Docs & tools**. Per-file detail for every build is in [COMMIT.md](COMMIT.md).
 
 Build numbers count the core's development builds in order. Released RBF files are named by date.
+
+## Build 38 (2026-11-03)
+
+**Added**
+- Two Ultimate Mortal Kombat 3 hacks from HBMAME, as MRAs in `mra/_alternatives/_Ultimate Mortal Kombat 3/`: **TAG** and **Plus Beta II** (its boot screen reads "MortalKombatPlus.com Beta II"). Their zips, `umk3.zip` and `umk3p.zip`, go in `games/hbmame`, not `games/mame`: the MRAs name them `/hbmame/...`, and the leading slash is what makes Main_MiSTer look outside `games/mame` (TAG's zip has the same name as MAME's UMK3 set, so the two stay apart). Plus has four more graphics chips (U114-U117, 512 KB each) in the fifth 4 MB slot of the video region, so its ROM image has six graphics slots and takes 29 MB of the 32 MB SDRAM; the core takes the slot map and the sizes from the MRA, so the RBF is not changed. Both boot and run their attract mode in the board simulation (TAG's first 300 frames are pixel for pixel UMK3's; Plus's boot screen shows its own name), and the EJB menu opens on both (its title reads "Revision 1.2" on TAG, "MortalKombatPlus.com Beta II" on Plus).
+  - TAG: every UMK3 extra is offered. Its program differs from rev 1.2 in about 55,000 bytes, but the tools find the same Kombat Kode, Ultimate Kombat Kode and finishing move tables in it, and the places the Scorpion - Smoke Voice Fix and the EJB menu's Character Endings change.
+  - Plus: the EJB Menu opens, and the 47 Kombat Kodes are all in its table (it has 16 more of its own, not in the OSD). The Ultimate Kombat Kodes, the Finishing Moves and the Scorpion - Smoke Voice Fix are not available: UMK3's tables and patch spots are not in its program (about 237,000 bytes differ from rev 1.2), so the MRA has no patched copy and the OSD says "Finishing moves need this release's MRA". The Move List is UMK3's own list, not checked against Plus.
+
+**Docs & tools**
+- `tools/mra_gen.py --hbmame DIR` writes and checks the hacks' MRAs: each hack is its parent's ROM set with some files swapped (and, for Plus, four graphics chips added), so the layout, md5, patched copy, kode state and finishing move table come out of the same code as for every other set. The 25 existing MRAs come out identical. `tools/wunit_roms.py --hbmame DIR` builds their ROM images for the board simulation.
+- README: the UMK3 row of the Games table, and the ROMs note (the hacks' zips go in `games/hbmame`; UMK3 Plus needs 29 MB of ROM). UMK3 page: the "ROM hacks (HBMAME)" section. Extra content: the hacks, in the UMK3 section and the core-wide ROM table.
+
+## Build 37 (2026-10-30)
+
+**Removed**
+- The hardware test plan is no longer part of the repository: `docs/Testing.md` is gone, and the README no longer links to it. The maintainer still tests the core on MiSTer hardware; his plan is a local file outside GitHub (`test_plan/Arcade-Midway-Wolf-Unit_TestPlan.csv` is in `.gitignore`). The RBF is not changed.
+
+## Build 36 (2026-10-30)
+
+**Added**
+- `tools/check_timing.py`, the timing gate. After a compilation it reads the timing summary and fails when any clock misses setup, hold, recovery, removal or minimum pulse width (not only the main clock, and whatever the Fitter says), shows the pinned seed and the ALM and M10K use, and checks that the CPU, blitter, video, sound DSP, SDRAM and the other blocks of the core are still in the fitted netlist (a build can meet timing because part of the design was optimised away). Tested on the Quartus reports of two earlier compiles that missed timing on clk_sys (by 6.091 and 2.701 ns) and on made-up passing, stale, empty and missing-block cases.
+
+**Changed**
+- `tools/timing_paths.tcl`, run after every compilation by `post_flow.tcl`, closes the project with `-dont_export_assignments`, so it cannot re-save the `.qsf` and undo a hand edit. The RBF is not changed.
+
+**Docs & tools**
+- `tools/README.md`: the `check_timing.py` row, and what to run after a build.
+
+## Build 35 (2026-10-30)
+
+**Changed**
+- After a compilation Quartus now runs one post-flow script, `post_flow.tcl`, the same as the Y Unit core's. It files the core under `releases/` (`release.tcl`, as before) and then writes the worst timing paths of every clock to `output_files/Arcade-Midway-Wolf-Unit.paths.txt` (the 100 worst setup paths of each clock, then the 10 worst in full). It takes a minute or two after the build, runs whether timing is met or not, and a problem is a warning in the Messages window, never a failed build. The RBF is not changed.
+
+**Docs & tools**
+- `tools/timing_paths.tcl` is the Y Unit core's version: a list per clock in `output_files/Arcade-Midway-Wolf-Unit.paths.txt`, no longer the 1000 worst paths in `worst_paths.txt`. It still runs by hand with `quartus_sta -t tools/timing_paths.tcl`. The scripts were tested here with stand-ins for the Quartus commands; the same scripts have run in Quartus for the Y Unit core.
+- `tools/README.md`: the "After a build" section.
+
+## Build 34 (2026-10-23)
+
+**Docs & tools**
+- README says that "verified" means tested on MiSTer hardware, not on an original Wolf Unit PCB: the Games table status reads "Awaiting MiSTer hardware test" and the progress line "Verified on MiSTer hardware".
 
 ## Build 33 (2026-10-19)
 
@@ -31,7 +72,7 @@ Build numbers count the core's development builds in order. Released RBF files a
 - UMK3: the Secret Menu option "UMK3 Patched ROM" is now **Scorpion - Smoke Voice Fix**, with a gap above it and a note under it: "Get over here!" and "Come here!" cut off Fix. Same option and patches as before: the voice fix, and the Character Endings item back in the EJB menu.
 
 **Docs & tools**
-- UMK3 page: the section is "Scorpion - Smoke Voice Fix". Testing.md: Secret Menu page tests MK3-26 and UMK3-27; UMK3 test count corrected.
+- UMK3 page: the section is "Scorpion - Smoke Voice Fix".
 
 ## Build 29 (2026-10-17)
 
@@ -47,7 +88,7 @@ Build numbers count the core's development builds in order. Released RBF files a
 - Secret Menu option "EJB Character Endings" is now **UMK3 Patched ROM**. It runs both patches: the cut Character Endings and the Scorpion voice fix.
 
 **Docs & tools**
-- UMK3 page: Patched ROM section. Testing.md: UMK3-26 (the spear).
+- UMK3 page: Patched ROM section.
 - `tools/lua/fight_sound.lua`: plays a UMK3 fight in MAME and logs the sound commands and DAC words. `dcs_trace.lua` can inject sound commands; the DCS test bench has a real-time host mode.
 
 ## Build 27 (2026-10-17)
@@ -69,7 +110,6 @@ Build numbers count the core's development builds in order. Released RBF files a
 **Docs & tools**
 - New SDRAM and VRAM test benches (`sim/sdram`, `sim/vram`).
 - README: which CRT V-Size steps lose bottom lines at 57 Hz and 60 Hz.
-- Testing.md: C13 (reset in a fight), C14 (an hour of play), MK3-25 (the Mercy on rev 1.0).
 
 ## Build 25 (2026-10-12)
 
@@ -95,7 +135,7 @@ Build numbers count the core's development builds in order. Released RBF files a
 - The Controls page, and the DIP switches from every MRA (the OSD has them now).
 
 **Docs & tools**
-- OSD sections on the game pages; OSD and DIP tests for every game in Testing.md. Secret players' names come with their sources.
+- OSD sections on the game pages. Secret players' names come with their sources.
 
 ## Build 22 (2026-10-11)
 
@@ -113,7 +153,7 @@ Build numbers count the core's development builds in order. Released RBF files a
 - DIP switches from the MK3 / UMK3 MRAs.
 
 **Docs & tools**
-- `tools/movelist_logo.py` writes the logos. Docs and Testing.md follow the new layout (MK3-23, 24; UMK3-24, 25).
+- `tools/movelist_logo.py` writes the logos. Docs follow the new layout.
 
 ## Build 21 (2026-10-10)
 
@@ -139,7 +179,7 @@ Build numbers count the core's development builds in order. Released RBF files a
 ## Build 18 (2026-10-09)
 
 **Docs & tools**
-- `docs/Testing.md`: the hardware test plan (core-wide and per-game tests, Pass / Fail, progress table), linked from the README.
+- Documentation only.
 
 ## Build 17 (2026-10-09)
 
