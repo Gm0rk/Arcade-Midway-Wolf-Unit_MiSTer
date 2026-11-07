@@ -143,7 +143,7 @@ sim/crt/obj_dir/Vwunit_crt -vsize 7 -change 30 0 -frames 60 # back to 0, ramping
 ```
 
 `-hsize`, `-hpos`, `-vshift`, `-autow`, `-off` set the rest of CRT Adjust,
-`-vtot 277|263` the 57 / 60 Hz Video Timing frame. `-log FILE` writes every
+`-vtot 277` the 57 Hz Video Timing frame. `-log FILE` writes every
 output line (dots, a hash of them, first and last dot); built with
 `-DNO_VSIZE` the testbench drives a stage without the V-Size ports, so two
 builds of the stage can be compared line for line.
