@@ -8,6 +8,9 @@
 #    mra/_alternatives/_<Game>/<...>.mra           clones
 #  NBA Maximum Hangtime is a clone of NBA Hangtime in MAME but a game of its
 #  own, so its parent set (nbamht) gets a top-level MRA too.
+#  HBMAME hacks (HACKS below: UMK3 TAG, UMK3 Plus) are not in MAME's driver;
+#  their MRAs go under _alternatives too and read their zips from
+#  games/hbmame.
 #
 #  ROM image the core receives (MRA rom index 0, byte addresses):
 #    0x000000  program ROM, 1 MB (MAME "maincpu", 16-bit little endian)
@@ -49,12 +52,16 @@
 #  depend on this script's own parser.
 #
 #  Usage:
-#    mra_gen.py --mame MAME_SRC [--out mra] [--check ROMDIR] [--regions DIR]
+#    mra_gen.py --mame MAME_SRC [--out mra] [--check ROMDIR] [--hbmame DIR]
+#               [--regions DIR]
+#  --hbmame DIR: the folder with the hacks' zips (games/hbmame); without it
+#  the hacks are skipped.
 #
 #  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 # ============================================================================
 
 import argparse
+import copy
 import hashlib
 import os
 import re
@@ -314,6 +321,80 @@ def parse_games(src):
     return games
 
 
+# ----------------------------------------------------------------------------
+# HBMAME hacks
+#
+# Hacks of UMK3 that HBMAME has and MAME does not, so midwunit.cpp has no
+# ROM_START for them. Each is its parent's ROM set with some files swapped
+# (by the parent file's CRC) and, for UMK3 Plus, four more graphics chips.
+# Their zips live in games/hbmame, not games/mame. An MRA names a zip under
+# games/mame unless the name starts with a slash (support/arcade/
+# mra_loader.cpp: "%s%s/%s" with a leading slash, "%s/mame/%s/%s" without),
+# so these MRAs say zip="/hbmame/<zip>". A hack's zip holds the whole set (no
+# parent to fall back to); TAG's is called umk3.zip like the MAME set it is
+# made from, and the leading slash is what keeps the two apart.
+# ----------------------------------------------------------------------------
+
+HBMAME_DIR = "/hbmame/"
+
+
+class Hack:
+    def __init__(self, name, parent, title, zipname, swaps, extra_video=()):
+        self.name, self.parent, self.title, self.zipname = name, parent, title, zipname
+        self.swaps = swaps                # {parent file's crc: (name, crc)}
+        self.extra_video = extra_video    # [(name, crc, region offset)] 512 KB chips
+
+
+HACKS = [
+    # UMK3 TAG: the two program ROMs are different, nothing else
+    Hack("umk3tag", "umk3", "Ultimate Mortal Kombat 3 (TAG, hack)", "umk3.zip",
+         {"712b4db6": ("l1.2_mortal_kombat_3_u54_ultimate.u54", "1f651edf"),
+          "6d301faf": ("l1.2_mortal_kombat_3_u63_ultimate.u63", "b66b2471")}),
+    # UMK3 Plus (Beta II): other program ROMs and DCS boot ROM, and four
+    # 512 KB graphics chips in the sockets UMK3 leaves empty (U117..U114,
+    # the fifth 4 MB group of the video region, as MK3's)
+    Hack("umk3p", "umk3", "Ultimate Mortal Kombat 3 (Plus Beta II, hack)", "umk3p.zip",
+         {"712b4db6": ("u54_umk3plus.u54", "54a5359f"),
+          "6d301faf": ("u63_umk3plus.u63", "fb83320d"),
+          "3838cfe5": ("l2.0_mortal_kombat_3_u2_umk3plus.u2", "2c7f4a1d")},
+         [("umk3p-u117.bin", "52ee547e", 0x1000000),
+          ("umk3p-u116.bin", "f6df5c98", 0x1000001),
+          ("umk3p-u115.bin", "e003a51b", 0x1000002),
+          ("umk3p-u114.bin", "b8504598", 0x1000003)]),
+]
+
+
+def hack_romset(parent_rs, hack):
+    """A hack's RomSet: the parent's with the hack's files."""
+    rs = copy.deepcopy(parent_rs)
+    rs.name = hack.name
+    left = dict(hack.swaps)
+    for reg in rs.regions.values():
+        for ld in reg.loads:
+            if ld.crc in left:
+                ld.name, ld.crc = left.pop(ld.crc)
+    if left:
+        raise SystemExit(f"{hack.name}: {parent_rs.name} has no file with crc {', '.join(left)}")
+    for name, crc, off in hack.extra_video:
+        rs.regions["video"].loads.append(RomLoad(name, off, 0x80000, crc, 3))
+    return rs
+
+
+def add_hacks(romsets, games):
+    """Put the hacks' ROM sets and Game entries next to MAME's. Returns the
+    hacks' names."""
+    by_name = {g.name: g for g in games}
+    for h in HACKS:
+        p = by_name[h.parent]
+        romsets[h.name] = hack_romset(romsets[h.parent], h)
+        games.append(Game(p.year, h.name, h.parent, p.machine, p.input, p.init, p.company, h.title))
+    return [h.name for h in HACKS]
+
+
+def hack_of(name):
+    return next((h for h in HACKS if h.name == name), None)
+
+
 class Dip:
     def __init__(self, mask, default, name):
         self.mask, self.default, self.name = mask, default, name
@@ -353,17 +434,19 @@ def parse_dsw(src, ports_name):
 # ----------------------------------------------------------------------------
 
 class RomFiles:
-    """ROM files by CRC from a folder of (merged) zips."""
-    def __init__(self, romdir):
+    """ROM files by CRC from folders of (merged) zips: games/mame's, and
+    games/hbmame's for the hacks (a zip may have the same name in both)."""
+    def __init__(self, *romdirs):
         self.by_crc = {}
-        for f in sorted(os.listdir(romdir)):
-            if not f.lower().endswith(".zip"):
-                continue
-            with zipfile.ZipFile(os.path.join(romdir, f)) as z:
-                for info in z.infolist():
-                    if info.is_dir():
-                        continue
-                    self.by_crc.setdefault("%08x" % info.CRC, (os.path.join(romdir, f), info.filename))
+        for romdir in romdirs:
+            for f in sorted(os.listdir(romdir)):
+                if not f.lower().endswith(".zip"):
+                    continue
+                with zipfile.ZipFile(os.path.join(romdir, f)) as z:
+                    for info in z.infolist():
+                        if info.is_dir():
+                            continue
+                        self.by_crc.setdefault("%08x" % info.CRC, (os.path.join(romdir, f), info.filename))
         self.cache = {}
 
     def get(self, crc):
@@ -724,12 +807,14 @@ def entry_xml(e):
 OSD_DIPS = ("mk3", "umk3", "wwfmania", "openice", "nbahangt", "rmpgwt")
 
 
-def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt=0, kst=0, fin=0):
+def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt=0, kst=0, fin=0,
+              hack=False):
     names, pad, players = LAYOUTS[family if family != "umk3" else "mk3"]
     lines = ["<misterromdescription>"]
     lines.append(f"\t<name>{xml_escape(game.title)}</name>")
     lines.append(f"\t<mratimestamp>{date.today():%Y%m%d}</mratimestamp>")
-    lines.append(f"\t<mameversion>{MAME_VERSION}</mameversion>")
+    if not hack:
+        lines.append(f"\t<mameversion>{MAME_VERSION}</mameversion>")
     lines.append(f"\t<setname>{game.name}</setname>")
     lines.append(f"\t<year>{game.year}</year>")
     lines.append(f"\t<manufacturer>{xml_escape(game.company)}</manufacturer>")
@@ -760,6 +845,8 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
     lines.append("\t\t<part>" + " ".join(f"{b:02X}" for b in cfg) + "</part>")
     lines.append("\t</rom>")
     ztype = ' type="merged"' if "|" in zips else ""
+    if hack:
+        lines.append(f"\t<!-- HBMAME set: the zip goes in games/hbmame, not games/mame -->")
     lines.append(f'\t<rom index="0" zip="{zips}" md5="{md5}"{ztype}>')
     for e in entries:
         lines += entry_xml(e)
@@ -794,20 +881,26 @@ def main():
     ap.add_argument("--regions", metavar="DIR", help="MAME region dumps to compare with")
     ap.add_argument("--md5-from", metavar="ROMDIR",
                     help="zips to compute md5 from (default: --check folder)")
+    ap.add_argument("--hbmame", metavar="DIR",
+                    help="the hacks' zips (games/hbmame); without it the hacks are skipped")
     args = ap.parse_args()
 
     src = strip_comments(open(os.path.join(args.mame, DRIVER), encoding="utf-8").read())
     romsets = parse_roms(src)
     games = parse_games(src)
+    hacks = add_hacks(romsets, games)
     by_name = {g.name: g for g in games}
 
-    files = RomFiles(args.check) if args.check else None
-    md5files = RomFiles(args.md5_from) if args.md5_from else files
+    hb = [args.hbmame] if args.hbmame else []
+    files = RomFiles(args.check, *hb) if args.check else None
+    md5files = RomFiles(args.md5_from, *hb) if args.md5_from else files
     if md5files is None:
         raise SystemExit("an md5 needs the ROM files: give --check or --md5-from")
 
     failures = 0
     for g in games:
+        if g.name in hacks and not args.hbmame:
+            continue
         family = family_of(g, by_name)
         if family not in GAME_IDS:
             raise SystemExit(f"{g.name}: family {family} has no game id")
@@ -822,7 +915,11 @@ def main():
             failures += 1
             continue
         dips, dsw_default, used = parse_dsw(src, g.input)
-        zips = f"{g.name}.zip" if g.parent == "0" else f"{g.name}.zip|{g.parent}.zip"
+        hack = hack_of(g.name)
+        if hack:
+            zips = HBMAME_DIR + hack.zipname
+        else:
+            zips = f"{g.name}.zip" if g.parent == "0" else f"{g.name}.zip|{g.parent}.zip"
 
         # where the MRA goes: parents (and OWN_GAME sets) at the top, the
         # rest under the folder of their game
@@ -834,7 +931,8 @@ def main():
                 head = by_name["nbamht"]
             path = os.path.join(args.out, "_alternatives", folder_name(head.title),
                                 file_name(g.title) + ".mra")
-        write_mra(path, g, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt, kst, fin)
+        write_mra(path, g, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt, kst, fin,
+                  hack=bool(hack))
 
         status = "written"
         if files:
