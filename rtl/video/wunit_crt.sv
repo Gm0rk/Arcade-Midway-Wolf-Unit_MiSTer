@@ -370,8 +370,8 @@ crt_adjust #(
 //----------------------------------------------------------------------------
 
 // VSync on the picture. With the board's own 289-line frame there are 33
-// blank lines; the 57/60 Hz video timings leave 21/7, so a V-Shift can put
-// VSync on the picture (at 60 Hz any shift does). The picture is then split:
+// blank lines; the 57 Hz video timing leaves 21, so a V-Shift can put
+// VSync on the picture. The picture is then split:
 // lines after VSync are drawn at the top of the new field, lines before it
 // at the bottom of the old one. The smaller part would wrap to the wrong
 // edge of the screen (and the HDMI frame would wrap the same way), so it is
