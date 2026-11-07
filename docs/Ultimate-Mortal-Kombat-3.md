@@ -4,7 +4,8 @@
 
 <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3.png" width="400"> <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3_2.png" width="400">
 
-MRA sets: umk3 (rev 1.2), with rev 1.1 and rev 1.0 in `_alternatives`.
+MRA sets: umk3 (rev 1.2), with rev 1.1 and rev 1.0 in `_alternatives`, and
+the two HBMAME hacks, [TAG and Plus](#rom-hacks-hbmame), there too.
 Use the MRAs of the same release as the core: they tell it where the game
 keeps its state and carry the patched program copy for the Scorpion - Smoke
 Voice Fix option.
@@ -20,6 +21,7 @@ Voice Fix option.
 - [Ultimate Kombat Kodes](#ultimate-kombat-kodes)
 - [Move List](#move-list)
 - [Finishing Moves](#finishing-moves)
+- [ROM hacks (HBMAME)](#rom-hacks-hbmame)
 
 <!-- extra-content: this section is copied from Extra-Content.md by tools/extra_content.py -->
 
@@ -27,7 +29,9 @@ Voice Fix option.
 
 The most extras of any game, in every revision (1.2, 1.1, 1.0): the EJB
 Menu, a voice fix, 50 Kombat Kodes (47 plus the 3 Ultimate Kombat Kodes), a
-Move List for 23 fighters and the Finishing Moves.
+Move List for 23 fighters and the Finishing Moves. The HBMAME hacks TAG and
+Plus run too: TAG with all of them, Plus with the EJB Menu and the Kombat Kodes
+(see [ROM hacks](Ultimate-Mortal-Kombat-3.md#rom-hacks-hbmame)).
 
 | Extra | What it does | Where in the OSD |
 |---|---|---|
@@ -233,3 +237,35 @@ Anywhere is any distance.
 
 The moves come from the game's own move tables, the same in every
 revision.
+
+## ROM hacks (HBMAME)
+
+Two hacks of Ultimate Mortal Kombat 3 have MRAs in `_alternatives`. They are
+HBMAME sets, not MAME's: their zips go in `games/hbmame`, not `games/mame`,
+and the MRAs read them from there. Each zip has to be the whole set (the
+hacks have no parent set to fall back to).
+
+| MRA | Zip in `games/hbmame` | What is different from rev 1.2 |
+|---|---|---|
+| Ultimate Mortal Kombat 3 (TAG, hack) | `umk3.zip` | The two program ROMs (U54, U63) |
+| Ultimate Mortal Kombat 3 (Plus Beta II, hack) | `umk3p.zip` | The boot screen reads "MortalKombatPlus.com Beta II". The two program ROMs, the sound boot ROM (U2) and four more graphics chips (U114-U117, in the sockets UMK3 leaves empty) |
+
+TAG's zip has the name of the MAME set it is made from. Keep MAME's
+`umk3.zip` in `games/mame` and TAG's in `games/hbmame`: an MRA looks in its
+own folder only, so the two do not mix. Plus needs 29 MB of the 32 MB
+SDRAM.
+
+The core's extras read their tables out of the program ROM when the MRA is
+made, so what the OSD offers depends on what each hack kept:
+
+| Extra | TAG | Plus Beta II |
+|---|---|---|
+| EJB Menu | Yes: the menu's title reads "Revision 1.2" | Yes: the same menu, its title reads "MortalKombatPlus.com Beta II" |
+| Scorpion - Smoke Voice Fix | Yes: the voice fix and the EJB menu's Character Endings, as on the other revisions | No: the places the two patches change are not in Plus's program, so the MRA has no patched copy and the option does nothing |
+| Kombat Kodes | All 47: the kode table is UMK3's | All 47 are in its table, in the same order; the table also holds 16 kodes of its own that the OSD does not list |
+| Ultimate Kombat Kodes | The 3, as on UMK3: the tables are the same | No: UMK3's Ultimate Kombat Kode tables are not in Plus's program, so the three lines are not expected to work |
+| Finishing Moves | Yes: the move tables are UMK3's | No: UMK3's move tables are not in Plus's program; the OSD answers "Finishing moves need this release's MRA" |
+| Move List | UMK3's list | UMK3's list, which has not been checked against Plus's moves |
+
+Neither hack's own additions (TAG's changes, Plus's characters and codes)
+have OSD items.
