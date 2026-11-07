@@ -690,8 +690,8 @@ wire  [9:0] vcnt_next = (vcnt >= t_vtotal) ? 10'd0 : vcnt + 10'd1;
 // Shorter frames (MiSTer option for 15 kHz TVs, not part of the chip)
 //
 // Every Y and Wolf Unit game runs a 289-line frame (54.7 Hz). With frame_lines set,
-// blank lines are dropped until a frame is frame_lines long (277: 57.1 Hz,
-// 263: 60.1 Hz); the line itself is unchanged. Lines are dropped in frame
+// blank lines are dropped until a frame is frame_lines long (277: 57.1 Hz);
+// the line itself is unchanged. Lines are dropped in frame
 // order, starting right after VSBLNK and running on to the end of the frame,
 // then from VESYNC up to VEBLNK. Never dropped:
 //   - the picture (VEBLNK..VSBLNK-1);
