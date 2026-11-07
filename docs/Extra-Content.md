@@ -48,6 +48,7 @@ extras below.
 | Start, Coin, Test, Pause | On every controller, after each game's own buttons | Controller |
 | Windows over the game | The Move List and Secret Codes lists are drawn over the paused game on its own logo; four games use them | OSD |
 | Merged ROM sets | One zip per game holds every revision and every MRA falls back to it (NBA Maximum Hangtime runs from nbahangt.zip) | ROM folder |
+| HBMAME hacks | Two Ultimate Mortal Kombat 3 hacks, TAG and Plus, run from their HBMAME zips in `games/hbmame` | ROM folder |
 
 ## Mortal Kombat 3
 
@@ -67,7 +68,9 @@ Finishing Moves. [Details](Mortal-Kombat-3.md).
 
 The most extras of any game, in every revision (1.2, 1.1, 1.0): the EJB
 Menu, a voice fix, 50 Kombat Kodes (47 plus the 3 Ultimate Kombat Kodes), a
-Move List for 23 fighters and the Finishing Moves.
+Move List for 23 fighters and the Finishing Moves. The HBMAME hacks TAG and
+Plus run too: TAG with all of them, Plus with the EJB Menu and the Kombat Kodes
+(see [ROM hacks](Ultimate-Mortal-Kombat-3.md#rom-hacks-hbmame)).
 [Details](Ultimate-Mortal-Kombat-3.md).
 
 | Extra | What it does | Where in the OSD |
