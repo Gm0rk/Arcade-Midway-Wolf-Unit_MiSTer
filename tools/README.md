@@ -2,8 +2,8 @@
 
 | File | Use |
 |---|---|
-| `mra_gen.py` | Writes `mra/` from MAME's `midwunit.cpp` (without DIP switches: the core has every game's in its OSD); `--check ROMDIR` assembles every MRA from the zips the way Main_MiSTer does (md5 included) and compares it with MAME's regions; `--regions DIR` also compares with region dumps taken from MAME |
-| `wunit_roms.py` | ROM image and configuration of a set, for the board simulation |
+| `mra_gen.py` | Writes `mra/` from MAME's `midwunit.cpp` (without DIP switches: the core has every game's in its OSD); `--check ROMDIR` assembles every MRA from the zips the way Main_MiSTer does (md5 included) and compares it with MAME's regions; `--regions DIR` also compares with region dumps taken from MAME; `--hbmame DIR` adds the HBMAME hacks (`HACKS` in the script: UMK3 TAG and Plus, each its parent's ROM set with some files swapped and, for Plus, four more graphics chips), whose MRAs read their zips from `games/hbmame` |
+| `wunit_roms.py` | ROM image and configuration of a set (the hacks too, with `--hbmame DIR`), for the board simulation |
 | `cut_content.py` | Program ROM patches, found in the ROM by pattern (UMK3: Character Endings in the EJB menu, the sound priority that cuts Scorpion's spear voice off); `mra_gen.py` puts them in the MRA as a patched copy of the program. `cut_content.py umk3 PROGRAM.BIN` lists them |
 | `kombat_kodes.py` | MK3 / UMK3 Kombat Kodes: finds the game's state variable the core's kode player watches (`mra_gen.py` puts it in the MRA's config bytes 12-13) and checks the core's kodes (OSD pages, status bits and the player's table) against the game's own kode tables. `kombat_kodes.py PROGRAM.BIN mk3\|umk3` lists an image's kodes, `--core` the core's |
 | `finishing_moves.py` | MK3 / UMK3 finishing moves: reads them out of a program ROM's move tables (`finishing_moves.py PROGRAM.BIN mk3\|umk3` lists them and the core table they match; `mra_gen.py` puts that in the MRA's config byte 14), writes the core's programs (`--write UMK3.BIN MK3R10.BIN`: `rtl/wunit_finish_moves.vh` and the OSD lines: the Move List option and each move's name and input), checks the OSD page (every character's move lines with each table; lines several characters share) and the Move List option (`--check`), lists the core's moves (`--list`), and plays them in MAME (`--mame WTUNIT ROMDIR SET OUTDIR [--rtl sim/finish/obj_dir/Vwunit_finish] [--winner 2] [--chars N,..] [--slots N,..] [--dists D,..\|label]`: every move at every distance, or at each end of its window and the middle (`label`); with `--rtl`, what the core's player holds frame by frame) |
@@ -17,13 +17,35 @@
 | `extra_content.py` | Copies each game's section of `docs/Extra-Content.md` into that game's page in `docs/` (`--write`); `--check` fails when a page differs, the README does not link the page, or an OSD item the page names is not in the core's CONF_STR. Run after any change to the core's extras |
 | `frame_compare.py` | Compares simulator frames with MAME's (`--scan`), writes side-by-side PNGs |
 | `dcs_trace.py` | The DCS sound DSP against MAME (`sim/dcs`): collapses MAME's trace and writes the host events for the simulator, compares the simulator's trace with it instruction by instruction, compares DAC word streams |
-| `timing_paths.tcl` | `quartus_sta -t tools/timing_paths.tcl`: the 1000 worst setup paths of the last compile, without recompiling |
+| `timing_paths.tcl` | The 100 worst setup paths of every clock of the last compile, then the 10 worst in full, in `output_files/Arcade-Midway-Wolf-Unit.paths.txt`. Written by itself after every compilation (`post_flow.tcl`, below); by hand, without recompiling: `quartus_sta -t tools/timing_paths.tcl` |
+| `check_timing.py` | Did the last compilation meet timing? Reads `output_files/Arcade-Midway-Wolf-Unit.sta.summary` and fails (exit 1) when any clock misses setup, hold, recovery, removal or minimum pulse width, not only the main clock; shows the pinned seed and the ALM / M10K use, and checks from `output_files/*.fit.rpt` that the core's blocks (`REQUIRED_BLOCKS`) are still in the fitted netlist, since a build can meet timing because part of the design was optimised away. Exit 2: no summary, or one that is not this compilation's. `--summary` and `--fit` take files from elsewhere |
 | `lua/dump_regions.lua` | MAME: dumps every ROM region it loaded |
 | `lua/ref_trace.lua` | MAME: frames at chosen points, CRT controller / sound latch / blitter / control writes, timed button presses |
 | `lua/bus_log.lua` | MAME: palette, blitter register, sound latch and UMK3 palette-ring writes with the time into the frame and the PC, in the format of the simulator's `-buslog` |
 | `lua/finishing_moves.lua` | MAME: a two-player MK3 / UMK3 game to FINISH HIM, then each finishing move at each distance, with the game's result (for `finishing_moves.py --mame`) |
 | `lua/dcs_trace.lua` | MAME: the DCS DSP's trace from power-on with its registers, the host's latch and reset writes, the DAC words; `DCS_INJECT` / `DCS_INJECT_LIST` send chosen sound commands in attract mode |
 | `lua/fight_sound.lua` | MAME: a UMK3 fight (chosen fighters, one move at a chosen distance) with the sound commands the game sends and the DAC words; `FS_TAP` / `FS_WTAP` log the 34010's reads / writes of a table, `FS_PATCH` patches the program ROM first |
+
+## After a build
+
+Quartus runs one post-flow script per project: `post_flow.tcl` in the project
+folder (`POST_FLOW_SCRIPT_FILE` in `Arcade-Midway-Wolf-Unit.qsf`). After a
+compilation it runs `release.tcl`, which files
+`output_files/Arcade-Midway-Wolf-Unit.rbf` as
+`releases/Arcade-Midway-Wolf-Unit_YYYYMMDD.rbf`, and then
+`tools/timing_paths.tcl` (above), which takes a minute or two and runs
+whether timing is met or not. A build that failed before the timing analysis
+leaves the last paths file alone. A problem in either script is a warning in
+the Messages window, never a failed build. They are the same scripts as the
+Arcade-Midway-Y-Unit core's, with this core's names.
+
+Then `python tools/check_timing.py` says whether the compilation met timing on
+every clock. "Fitter was successful" does not: Quartus reports it on a design
+that misses timing, so the gate reads the timing summary itself. A clean report
+is one placement; any change to the RTL, the constraints or the seed is a new
+compilation that needs its own. When it fails, nothing measured on that build
+counts: `output_files/Arcade-Midway-Wolf-Unit.paths.txt` names the paths to
+look at before anything is changed.
 
 ## MAME reference build
 
