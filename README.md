@@ -67,11 +67,10 @@ the original board.
 - Analog sync centred on a standard 15 kHz screen; CRT Adjust (H-Size,
   H-Position, V-Shift), CRT Auto-Width and CRT V-Size (experimental) for
   analog CRT output (below)
-- Video Timing in the OSD: the board's own 54.7 Hz, or 57 Hz / 60 Hz frames
-  for TVs that do not hold 54.7 Hz. Only blank lines are dropped, so the
-  whole picture is still sent; games run about 4 % (57 Hz) or 10 % (60 Hz)
-  faster (the sound board keeps its own clock: music plays at its normal
-  pitch and tempo)
+- Video Timing in the OSD: the board's own 54.7 Hz, or 57 Hz frames for TVs
+  that do not hold 54.7 Hz. Only blank lines are dropped, so the whole
+  picture is still sent; games run about 4 % faster at 57 Hz (the sound
+  board keeps its own clock: music plays at its normal pitch and tempo)
 - CMOS saved as NVRAM: settings, audits and high scores survive power-off
   (OSD "Save Settings")
 - DIP switches in the OSD, taken from MAME, with Service Credit and Tilt
@@ -108,8 +107,7 @@ from there.
 A taller picture grows downwards; use V-Shift to centre it again. V-Size
 uses the blank lines around the picture, so it has most room with the
 board's own 54.7 Hz Video Timing: at 57 Hz steps +5 and up (PVM) or +6 and
-up (Cabinet) lose the bottom lines, and at 60 Hz, with hardly any blank
-lines to spare, every taller step does (shorter ones are fine at any
+up (Cabinet) lose the bottom lines (shorter ones are fine at either
 timing). Going taller in PVM mode also leaves less room for V-Shift.
 
 With CRT Adjust on, HDMI shows the adjusted picture too; turn it off for
