@@ -1,0 +1,79 @@
+<misterromdescription>
+	<name>Ultimate Mortal Kombat 3 (TAG, hack)</name>
+	<mratimestamp>20261103</mratimestamp>
+	<setname>umk3tag</setname>
+	<year>1994</year>
+	<manufacturer>Midway</manufacturer>
+	<category>Fighter / Versus</category>
+	<rbf>Arcade-Midway-Wolf-Unit</rbf>
+	<remark>2 players</remark>
+	<buttons names="High Punch,Low Punch,High Kick,Low Kick,Block,Run,Start,Coin,Test,Pause" default="Y,B,X,A,R,L,Start,Select,-,-"/>
+	<romstruct>
+0x000000 program ROM (1 MB, 16-bit little endian)
+0x100000 DCS sound ROMs (4 x 1 MB, MAME region bytes 0, 2, 4, ...)
+0x500000 security PIC (8 KB)
+0x502000 graphics (5 x 4 MB slots of MAME's video region: 0 1 2 3 -- 5 -- --)
+0x1902000 program ROM again with the cut-content patches (OSD)
+	</romstruct>
+	<rom index="1">
+		<part>01 00 01 02 03 FF 04 FF FF FF 81 0C 96 60 01 00</part>
+	</rom>
+	<!-- HBMAME set: the zip goes in games/hbmame, not games/mame -->
+	<rom index="0" zip="/hbmame/umk3.zip" md5="2bdf99f9e49b7eeb84b85b42e9d4bb8e">
+		<!-- program ROM -->
+		<interleave output="16">
+			<part crc="1f651edf" name="l1.2_mortal_kombat_3_u54_ultimate.u54" map="01"/>
+			<part crc="b66b2471" name="l1.2_mortal_kombat_3_u63_ultimate.u63" map="10"/>
+		</interleave>
+		<!-- DCS sound ROMs -->
+		<part crc="3838cfe5" name="l2.0_mortal_kombat_3_u2_ultimate.u2"/>
+		<part crc="856fe411" name="l1_mortal_kombat_3_u3_music_spch.u3"/>
+		<part crc="428a406f" name="l1_mortal_kombat_3_u4_music_spch.u4"/>
+		<part crc="3b98a09f" name="l1_mortal_kombat_3_u5_music_spch.u5"/>
+		<!-- security PIC -->
+		<part crc="4f425218" name="463_mk3_ultimate.u64"/>
+		<part repeat="0xFF7">00</part>
+		<!-- graphics -->
+		<interleave output="32">
+			<part crc="79b94667" name="l1_mortal_kombat_3_u133_game_rom.u133" map="0001"/>
+			<part crc="13e95228" name="l1_mortal_kombat_3_u132_game_rom.u132" map="0010"/>
+			<part crc="41001e30" name="l1_mortal_kombat_3_u131_game_rom.u131" map="0100"/>
+			<part crc="49379dd7" name="l1_mortal_kombat_3_u130_game_rom.u130" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="a8b41803" name="l1_mortal_kombat_3_u129_game_rom.u129" map="0001"/>
+			<part crc="b410d72f" name="l1_mortal_kombat_3_u128_game_rom.u128" map="0010"/>
+			<part crc="bd985be7" name="l1_mortal_kombat_3_u127_game_rom.u127" map="0100"/>
+			<part crc="e7c32cf4" name="l1_mortal_kombat_3_u126_game_rom.u126" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="9a52227e" name="l1_mortal_kombat_3_u125_game_rom.u125" map="0001"/>
+			<part crc="5c750ebc" name="l1_mortal_kombat_3_u124_game_rom.u124" map="0010"/>
+			<part crc="f0ab88a8" name="l1_mortal_kombat_3_u123_game_rom.u123" map="0100"/>
+			<part crc="9b87cdac" name="l1_mortal_kombat_3_u122_game_rom.u122" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="cc4b95db" name="umk-u121.bin" map="0001"/>
+			<part crc="1c8144cd" name="umk-u120.bin" map="0010"/>
+			<part crc="5f10c543" name="umk-u119.bin" map="0100"/>
+			<part crc="de0c4488" name="umk-u118.bin" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="99d74a1e" name="umk-u113.bin" map="0001"/>
+			<part crc="b5a46488" name="umk-u112.bin" map="0010"/>
+			<part crc="a87523c8" name="umk-u111.bin" map="0100"/>
+			<part crc="0038f205" name="umk-u110.bin" map="1000"/>
+		</interleave>
+		<!-- program ROM again, patched below: the OSD's cut-content option -->
+		<interleave output="16">
+			<part crc="1f651edf" name="l1.2_mortal_kombat_3_u54_ultimate.u54" map="01"/>
+			<part crc="b66b2471" name="l1.2_mortal_kombat_3_u63_ultimate.u63" map="10"/>
+		</interleave>
+		<patch offset="0x196D830">5F 71</patch>
+		<patch offset="0x196D834">6F 71</patch>
+		<patch offset="0x197287C">00 91 FB FF</patch>
+		<patch offset="0x1972C9C">47 01 07 0B 60 00 EC A2 80 C0 60 18 9C FF 5F 0D 60 64 9B FF 00 03</patch>
+		<patch offset="0x19F9220">50 36 B6 FF 30 C3 B6 FF 20 4B B8 FF 02 02 66 00 68 00 0B 00 02 02 0D 00 FD FF 06 00 B7 00 0C 0C A0 6C B8 FF 80 5D B7 FF F0 6E B8 FF 80 6D B8 FF C0 81 B7 FF E0 6F B8 FF E0 6D B8 FF 20 89 B7 FF 70 70 B8 FF 10 6D B8 FF 50 40 B7 FF 40 72 B8 FF 00 4D B8 FF F0 53 B8 FF 00 00 00 00 40 4D B8 FF 50 53 B8 FF 00 00 00 00 C0 56 B8 FF 50 57 B8 FF 00 00 00 00 C0 4D B8 FF 20 52 B8 FF 00 00 00 00 60 4E B8 FF D0 4F B8 FF 00 00 00 00 E0 4E B8 FF B0 4F B8 FF 00 00 00 00 40 4C B8 FF 40 4A B8 FF 00 00 00 00 B0 4B B8 FF 60 4F B8 FF 00 00 00 00 70 6E B8 FF 00 00 00 00 A0 73 B8 FF 00 00 00 00</patch>
+	</rom>
+	<nvram index="2" size="49152"/>
+</misterromdescription>
