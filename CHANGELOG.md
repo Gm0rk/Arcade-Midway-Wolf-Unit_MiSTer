@@ -4,6 +4,17 @@ What changed in the Arcade-Midway-Wolf-Unit core, newest build first. Each build
 
 Build numbers count the core's development builds in order. Released RBF files are named by date.
 
+## Build 39 (2026-11-06)
+
+**Removed**
+- The 60 Hz choice of Video Timing. The option now offers Native 54.7 Hz and 57 Hz. A setting saved with 60 Hz comes up as Native 54.7 Hz.
+
+**Changed**
+- Video Timing is a one-bit option (status bit 14; bit 15 is free again). The 60 Hz constants are gone from the board (263-line frame, machine cycle step, blitter completion fraction); the native and 57 Hz timing are unchanged. The RBF is new.
+
+**Docs & tools**
+- README (Features, and the CRT V-Size paragraph that gave the steps lost at 60 Hz), Extra content, sim/README (`-vtot 277`) and the comments in `tms34010.sv` and `wunit_crt.sv` no longer mention 60 Hz.
+
 ## Build 38 (2026-11-03)
 
 **Added**
