@@ -853,7 +853,10 @@ wire  [7:0] snd_wdata, snd_rdata;
 wire [15:0] snd_ctrl;
 
 wire        ce_pix;
-wire  [7:0] core_r, core_g, core_b;
+wire  [7:0] core_r, core_g, core_b;      // the picture: the board's, or black while it loads (see vid_black)
+wire  [7:0] brd_r,  brd_g,  brd_b;       // the board's own
+wire        vt_frame;               // Video Timing option as the CRT stage hands it to the board (frame start)
+wire  [9:0] board_lines;            // the game's own frame length, from the 34010
 wire        core_hs, core_vs, core_hb, core_vb;
 
 //////////////////////////////////////////////////////////////////
@@ -1081,7 +1084,8 @@ midway_wunit board
 	.io_remap       (cfg_io_remap),
 	.pal_ring       (cfg_pal_ring),
 	.prog_base      (prog_alt ? cfg_alt[11:0] : 12'd0),
-	.vtiming        (status[14]),       // 54.7 / 57 Hz frames (see midway_wunit.sv)
+	.vtiming        (vt_frame),         // 54.7 / 57 Hz frames, from the CRT stage's frame start (see wunit_crt.sv)
+	.frame_native   (board_lines),
 
 	.in0            (~(in0 | macro_press | kode_press0 | fin_press0)),
 	.in1            (~(in1 | kode_press1 | fin_press1)),
@@ -1128,9 +1132,9 @@ midway_wunit board
 	.ram_wd         (ram_wd),
 
 	.ce_pix         (ce_pix),
-	.vid_r          (core_r),
-	.vid_g          (core_g),
-	.vid_b          (core_b),
+	.vid_r          (brd_r),
+	.vid_g          (brd_g),
+	.vid_b          (brd_b),
 	.vid_hs         (core_hs),
 	.vid_vs         (core_vs),
 	.vid_hb         (core_hb),
@@ -1141,6 +1145,21 @@ midway_wunit board
 );
 
 assign DDRAM_CLK = clk_sys;
+
+// The picture is black while the ROMs load and the board is held in reset, and
+// for a quarter of a second after it starts: until then the frame store and
+// the palette hold whatever was in them (random colours and patterns). Only
+// the colour goes black; sync and blanking run on (the 34010's raster does in
+// reset), so a CRT and the HDMI scaler stay locked.
+reg  [24:0] vid_hold = 25'd24_000_000;
+always @(posedge clk_sys) begin
+	if (reset)                  vid_hold <= 25'd24_000_000;
+	else if (vid_hold != 25'd0) vid_hold <= vid_hold - 25'd1;
+end
+wire vid_black = reset | (vid_hold != 25'd0);
+assign core_r = vid_black ? 8'd0 : brd_r;
+assign core_g = vid_black ? 8'd0 : brd_g;
+assign core_b = vid_black ? 8'd0 : brd_b;
 
 //////////////////////////////////////////////////////////////////
 // Sound board: DCS (mono, signed 16-bit to both channels)
@@ -1320,6 +1339,8 @@ wunit_crt wunit_crt
 	.vshift_osd  (status[78:74]),
 	.vsize_osd   (status[89:86]),
 	.vsize_mode  (status[90]),
+	.vt57        (status[14]),
+	.nat_lines   (board_lines),
 
 	.r_in        (ml_r),
 	.g_in        (ml_g),
@@ -1331,6 +1352,7 @@ wunit_crt wunit_crt
 
 	.c_hs        (c_hs),
 	.c_vs        (c_vs),
+	.vt_frame    (vt_frame),
 
 	.crt_on      (crt_on),
 	.rd_ce       (rd_ce),
