@@ -143,10 +143,25 @@ sim/crt/obj_dir/Vwunit_crt -vsize 7 -change 30 0 -frames 60 # back to 0, ramping
 ```
 
 `-hsize`, `-hpos`, `-vshift`, `-autow`, `-off` set the rest of CRT Adjust,
-`-vtot 277` the 57 Hz Video Timing frame. `-log FILE` writes every
+`-vtot 277` the 57 Hz Video Timing frame from the start. `-log FILE` writes every
 output line (dots, a hash of them, first and last dot); built with
 `-DNO_VSIZE` the testbench drives a stage without the V-Size ports, so two
 builds of the stage can be compared line for line.
+
+The board model drops blank lines the way `tms34010.sv` does, from the
+option the stage hands back, so Video Timing can be changed while the game
+runs:
+
+```
+sim/crt/obj_dir/Vwunit_crt -frames 60 -vtchange 30 277 -vtline 150   # to 57 Hz at line 150 of frame 30
+sim/crt/obj_dir/Vwunit_crt -vtot 277 -frames 60 -vtchange 30 289     # and back
+```
+
+Every output frame from three before the change must have VSync (three
+lines wide) and a length that is not a frame doubled by a lost VSync; with no
+V-Size the lengths must be 289 or 277 and the picture whole (V-Shift above
+-8); with a V-Size, after 8 frames of CRT V-Size measuring the new frame
+time, the whole-frame checks of the last three frames apply as well.
 
 ## `movelist/` - the Move List and Secret Codes windows
 
