@@ -49,6 +49,24 @@
 //  `pic_dots` = a1 - a0, the picture width in dots (0 until measured), is
 //  what CRT Auto-Width uses.
 //
+//  Video Timing (57 Hz): the board shortens its frame by dropping blank
+//  lines (tms34010.sv), 289 -> 277 lines, so VSync, which sits 11 lines
+//  before the next frame's picture, comes 12 lines earlier in the frame. A
+//  sync that only learns the new length when the shorter frame has ended
+//  would never reach its VSync line in that frame: a frame without sync,
+//  and the re-measuring after it (centred low) moves VSync again. Instead
+//  the option is handed to this module (`cap_in`, the frame length asked
+//  for, 0 = the game's own), which latches it at a frame's first active
+//  line and gives it back (`cap_out`) for the board: the board starts the
+//  option's frame at its next blank period (VSBLNK, later in the same
+//  frame), so both sides change on the same frame and the VSync line
+//  (`fl_v`) is the right one for the frame in progress. A length that
+//  changes with the option does not restart the frame check. The length
+//  also goes out (`frame_lines`) as the length of the frame in progress, for
+//  CRT Adjust's V-Shift: a negative shift delays VSync by the frame length
+//  less N lines, and a delay still on the old length for the first short
+//  frame would move VSync, and with it that frame's length, by 12 lines.
+//
 //  The outputs are registers updated on `ce`, so they change one dot after
 //  the dot that decides them; the pulses are therefore triggered on the dot
 //  BEFORE their position, and land exactly on it.
@@ -76,13 +94,17 @@ module sync_center #(
 	input             vb_in,
 
 	input             vlate,         // 1 = VSync one line later (CRT Adjust on)
+	input       [9:0] cap_in,        // frame length the Video Timing option asks for (0 = the game's)
+	input       [9:0] nat_in,        // the game's own frame length, from the board (0 = not known: measured)
+	output reg  [9:0] cap_out,       // the same, taken at a frame's first active line: for the board
+	output            retime_o,      // 1 for the frame in which the option's length changed
 
 	output reg        hs_out,        // centred sync (the inputs until measured)
 	output reg        vs_out,
 	output reg        vb_out,        // VBlank aligned to hs_out, for CRT Adjust's vb_in
 	output reg        centred,       // 1 while the new pulses are in use
 	output reg [10:0] pic_dots,      // picture width in dots, 0 until measured
-	output reg  [9:0] frame_lines    // lines per frame, 0 until measured
+	output reg  [9:0] frame_lines    // lines in the frame in progress (fl_v), 0 until measured
 );
 
 //----------------------------------------------------------------------------
@@ -163,17 +185,35 @@ reg   [9:0] ln = 10'd0;              // index of the last sampled line, 0 = firs
 reg   [9:0] na_c = 10'd0;            // active lines so far this frame
 reg   [9:0] fl_m = 10'd0, na_m = 10'd0;
 reg   [1:0] frames_ok = 2'd0;
+reg   [9:0] cap_cur = 10'd0, cap_prv = 10'd0;   // option's length for the frame in progress / the one before
+reg  [20:0] fs_idle = 21'd0;         // dots since the last frame start
+wire        retime = (cap_cur != cap_prv);     // the frame just ended was the option's first (or the first after it)
+assign      retime_o = retime;
+
+// Frame length the VSync line and the line count go by, for the frame in
+// progress (registered; changes at a frame start): the game's own length
+// (what the board has programmed; the last frame's, measured, when the board
+// does not say), or the option's when that is shorter (a game that already
+// runs shorter frames is left alone).
+wire  [9:0] fl_nat = (nat_in != 10'd0) ? nat_in : fl_m;
+reg   [9:0] fl_v = 10'd0;
+always @(posedge clk)
+	fl_v <= (cap_cur != 10'd0 && cap_cur < fl_nat) ? cap_cur : fl_nat;
 
 always @(posedge clk) if (ce) begin
 	if (a0_hit) begin
 		vb_s <= vb_in;
 		if (vb_s & ~vb_in) begin                 // first active line of a frame
-			if (fl_m != ln + 10'd1 || na_m != na_c) frames_ok <= 2'd0;
-			else if (frames_ok != 2'd2)             frames_ok <= frames_ok + 2'd1;
+			if ((fl_m != ln + 10'd1 && !retime) || na_m != na_c) frames_ok <= 2'd0;
+			else if (frames_ok != 2'd2)                          frames_ok <= frames_ok + 2'd1;
 			fl_m <= ln + 10'd1;
 			na_m <= na_c;
 			ln   <= 10'd0;
 			na_c <= 10'd1;
+			cap_prv <= cap_cur;                  // the option's frame length from here on
+			cap_cur <= cap_in;
+			cap_out <= cap_in;
+			fs_idle <= 21'd0;
 		end
 		else begin
 			// Once the frame is measured (frames_ok), a frame start that does
@@ -183,10 +223,20 @@ always @(posedge clk) if (ce) begin
 			// passes the frame check as usual; one that returns elsewhere
 			// fails it and is measured again. (Never while measuring: a
 			// partial first frame would shrink every frame after it.)
-			ln <= (frames_ok == 2'd2 && ln + 10'd1 == fl_m) ? 10'd0 : ln + 10'd1;
+			ln <= (frames_ok == 2'd2 && ln + 10'd1 == fl_v) ? 10'd0 : ln + 10'd1;
 			if (!vb_in) na_c <= na_c + 10'd1;
 		end
 	end
+
+	// no frame starts at all (nothing on the screen): the option goes through
+	// unlatched, so it never waits for a picture that is not coming
+	if (&fs_idle) begin
+		cap_cur <= cap_in;
+		cap_prv <= cap_in;
+		cap_out <= cap_in;
+	end
+	else if (!(a0_hit && vb_s && !vb_in))
+		fs_idle <= fs_idle + 21'd1;
 
 	// a line that measures differently (the game reprogramming its raster)
 	// also restarts the frame check, so the centred pulses never come back
@@ -197,7 +247,7 @@ end
 // VSync line, relative to the first active line: na/2 - VC modulo fl,
 // then kept between the end of the picture and fl - VW (registered steps)
 localparam signed [11:0] VCS = 12'(VC);
-wire signed [11:0] fl_s  = $signed({2'b00, fl_m});
+wire signed [11:0] fl_s  = $signed({2'b00, fl_v});
 reg  signed [11:0] l_raw = 12'sd0, l_mod = 12'sd0;
 reg   [9:0] vs_lim  = 10'd0;
 reg   [9:0] vs_line = 10'd0;
@@ -206,7 +256,7 @@ always @(posedge clk) begin
 	l_mod   <= (l_raw < 0)     ? l_raw + fl_s :
 	           (l_raw >= fl_s) ? l_raw - fl_s : l_raw;
 	vs_lim  <= (l_mod < $signed({2'b00, na_m})) ? na_m :
-	           (l_mod > fl_s - 12'(VW))         ? fl_m - 10'(VW) : l_mod[9:0];
+	           (l_mod > fl_s - 12'(VW))         ? fl_v - 10'(VW) : l_mod[9:0];
 	vs_line <= vs_lim + {9'd0, vlate};
 end
 
@@ -217,7 +267,7 @@ end
 reg   [9:0] begin_ln = 10'd0;
 reg         begin_vb = 1'b1, begin_vs = 1'b0;
 always @(posedge clk) begin
-	begin_ln <= (ln + 10'd1 >= fl_m) ? ln + 10'd1 - fl_m : ln + 10'd1;
+	begin_ln <= (ln + 10'd1 >= fl_v) ? ln + 10'd1 - fl_v : ln + 10'd1;
 	begin_vb <= (begin_ln >= na_m);
 	begin_vs <= (begin_ln == vs_line);
 end
@@ -241,7 +291,7 @@ reg        hs_c = 1'b0, vs_c = 1'b0, vb_c = 1'b1;
 always @(posedge clk) if (ce) begin
 	centred  <= sane && (lines_ok == 2'd2) && (frames_ok == 2'd2);
 	pic_dots <= (lines_ok == 2'd2) ? a1_m - a0_m : 11'd0;
-	frame_lines <= (frames_ok == 2'd2) ? fl_m : 10'd0;
+	frame_lines <= (frames_ok == 2'd2) ? fl_v : 10'd0;
 
 	if (hs_go) begin
 		hs_c <= 1'b1;
