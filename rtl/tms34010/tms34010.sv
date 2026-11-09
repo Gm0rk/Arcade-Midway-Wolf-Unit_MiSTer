@@ -59,6 +59,8 @@ module tms34010
 	input       [9:0] frame_lines,  // MiSTer option, not part of the chip: 0 = the
 	                                // game's own frame, else blank lines are dropped
 	                                // until a frame is this many lines (see below)
+	output      [9:0] frame_native, // the game's own frame length in lines (VTOTAL + 1),
+	                                // whatever frame_lines does: for the analog sync
 
 	// local memory bus, word oriented. A request (mem_rd / mem_wr with its
 	// address and data) stays up until a ce cycle sees mem_ack; the board must
@@ -637,6 +639,7 @@ reg   [9:0] hcnt, vcnt;
 reg         tim_ok;
 reg   [9:0] t_htotal, t_hesync, t_heblnk, t_hsblnk;
 reg   [9:0] t_vtotal, t_vesync, t_veblnk, t_vsblnk;
+assign frame_native = t_vtotal + 10'd1;
 always @(posedge clk) if (ce) begin
 	tim_ok   <= (ioreg[R_HTOTAL] > 16'd100) && (ioreg[R_HTOTAL] < 16'd1000) &&
 	            (ioreg[R_VTOTAL] > 16'd100) && (ioreg[R_VTOTAL] < 16'd1000) &&
@@ -750,6 +753,20 @@ integer k;
 always @(posedge clk) if (ce) begin
 	line_start <= 1'b0;
 
+	// ---- CRT timing ----
+	// It runs in reset too: the registers are zero then, so it is the default
+	// raster, and the analog sync never stops (a held raster is a sync level
+	// with no pulses, nothing for a CRT to lock to). The picture lines are not
+	// fetched in reset (line_start).
+	if (ce_vclk)
+		hcnt <= line_wrap ? 10'd0 : hcnt + 10'd1;
+
+	if (line_wrap) begin
+		vcnt <= vcnt_new;
+		// shorter frames: the budget restarts at VSBLNK, where the blank begins
+		drop_left <= (vcnt_new == t_vsblnk) ? t_drop : drop_left - sk_k;
+	end
+
 	if (reset) begin
 		for (k = 0; k < 32; k = k + 1)
 			ioreg[k] <= 16'd0;
@@ -757,9 +774,6 @@ always @(posedge clk) if (ce) begin
 		convdp_set <= 1'b0;
 		convsp_sh  <= 5'd0;
 		convdp_sh  <= 5'd0;
-		hcnt       <= 10'd0;
-		vcnt       <= 10'd0;
-		drop_left  <= 10'd0;
 		refcnt     <= 20'd0;
 		line_vis   <= 1'b0;
 	end
@@ -767,16 +781,8 @@ always @(posedge clk) if (ce) begin
 		if (ce_cyc)
 			refcnt <= refcnt + 20'd1;
 
-		// ---- CRT timing ----
-		if (ce_vclk)
-			hcnt <= line_wrap ? 10'd0 : hcnt + 10'd1;
-
 		if (line_wrap) begin
-			vcnt <= vcnt_new;
 			ioreg[R_VCOUNT] <= {6'd0, vcnt_new};
-
-			// shorter frames: the budget restarts at VSBLNK, where the blank begins
-			drop_left <= (vcnt_new == t_vsblnk) ? t_drop : drop_left - sk_k;
 
 			if (r_dpyctl[15] && ({6'd0, vcnt_new} == ioreg[R_DPYINT]))
 				ioreg[R_INTPEND][INT_DI] <= 1'b1;
