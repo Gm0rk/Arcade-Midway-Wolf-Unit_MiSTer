@@ -336,9 +336,23 @@ module crt_adjust #(
     end
 
     // ------------------------------------------------------------------
-    //  V-Shift INTERNO: ritarda il VSync di N righe via shift register per
-    //  linea (voffset signed). Sposta il VSync, non il contenuto: verticalmente
-    //  il CRT ha ampia tolleranza -> nessun desync. hs_rise_in = fine riga.
+    //  V-Shift INTERNO: ritarda il VSync di N righe (voffset signed). Sposta
+    //  il VSync, non il contenuto: verticalmente il CRT ha ampia tolleranza ->
+    //  nessun desync. hs_rise_in = fine riga.
+    //
+    //  Changed for Arcade-Midway-Wolf-Unit: the delay was a shift register of
+    //  one bit a line read at the tap, a VSync coming out when it had gone
+    //  through `tap` lines. A tap that moves while a VSync is in the register
+    //  (the frame length changes with the Video Timing option, or PVM V-Size
+    //  retimes the frame) could jump past it, and the VSync was lost, or hit
+    //  the last one again, and a second one came out. Now lines are counted
+    //  from the last VSync that came in (vs_age) and its delayed copy starts
+    //  once, at the first line where the count has reached the tap (vs_sent
+    //  keeps it to one), as wide as the VSync that came in. The delay is the
+    //  same in steady state; a tap that moves below the count starts the
+    //  VSync at once instead of losing it, one that moves above it after the
+    //  VSync went out does nothing, and a VSync still waiting when the next
+    //  one comes in (a tap longer than the frame) goes out then.
     // ------------------------------------------------------------------
     wire        [8:0] vt_len = ((vtotal_in != 10'd0) && (vtotal_in <= 10'(VTOTAL)))
         ? vtotal_in[8:0] : 9'(VTOTAL);
@@ -347,14 +361,48 @@ module crt_adjust #(
         vshift_tap <= voffset[5]
             ? ($signed(vt_len) + {{3{voffset[5]}}, voffset})   // negativo -> frame - |N|
             : {3'd0, voffset};                                 // positivo -> N
-    reg [VTOTAL-1:0] vsync_line_shreg;
-    initial vsync_line_shreg = 0;
-    always @(posedge clk) if (hs_rise_in)
-        vsync_line_shreg <= {vsync_line_shreg[VTOTAL-2:0], vs_in};
+    reg        vsin_d;                    // VSync input on the previous line
+    reg  [8:0] vs_age;                    // lines since the last VSync came in (saturating)
+    reg        vs_seen, vs_sent;          // one has come in / its delayed copy has started
+    reg  [2:0] vs_wm, vs_win;             // width being measured / measured, in lines
+    reg  [2:0] vs_left;                   // lines of the delayed VSync still to come
+    initial begin
+        vsin_d = 0; vs_age = 9'h1FF; vs_seen = 0; vs_sent = 1;
+        vs_wm = 0; vs_win = 3'd3; vs_left = 0;
+    end
+    wire [8:0] vs_age1  = (vs_age == 9'h1FF) ? vs_age : vs_age + 9'd1;   // the age at this line
+    wire       vs_come  = vs_in & ~vsin_d;
+    wire       vs_start = vs_seen & ~vs_sent & (vs_age1 >= vshift_tap[8:0] | vs_come);
     reg vs_shifted;
     initial vs_shifted = 0;
-    always @(posedge clk) if (hs_rise_in)
-        vs_shifted <= (vshift_tap == 9'd0) ? vs_in : vsync_line_shreg[vshift_tap - 9'd1];
+    always @(posedge clk) if (hs_rise_in) begin
+        vsin_d <= vs_in;
+        if (vs_in) begin if (vs_wm != 3'd7) vs_wm <= vs_wm + 3'd1; end
+        else begin if (vs_wm != 3'd0) vs_win <= vs_wm; vs_wm <= 3'd0; end
+
+        if (vs_come) begin
+            vs_age  <= 9'd0;
+            vs_seen <= 1'b1;
+            vs_sent <= 1'b0;
+        end
+        else begin
+            vs_age <= vs_age1;
+            if (vs_start) vs_sent <= 1'b1;
+        end
+
+        if (vshift_tap == 9'd0)                       // no delay: the VSync as it comes
+            vs_shifted <= vs_in;
+        else if (vs_start) begin
+            vs_shifted <= 1'b1;
+            vs_left    <= vs_win - 3'd1;
+        end
+        else if (vs_left != 3'd0) begin
+            vs_shifted <= 1'b1;
+            vs_left    <= vs_left - 3'd1;
+        end
+        else
+            vs_shifted <= 1'b0;
+    end
 
     // HSync emitted by the module: shifted only in HPOS_SYNCSHIFT, else native.
     // (hsync_pix_shreg / hs_shifted are computed above, before the read side.)
