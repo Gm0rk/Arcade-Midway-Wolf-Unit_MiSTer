@@ -37,8 +37,8 @@ extras below.
 | Extra | What it adds | Where |
 |---|---|---|
 | Same OSD layout | Video Settings, the game's items, DIP Switches, Secret Menu (Mortal Kombat 3 and Ultimate Mortal Kombat 3) or Secret Midway Menu (Hangtimes), Service Mode, Pause when OSD is Open, Reset, Reset and close OSD | Main page |
-| Video Timing | The board's own 54.7 Hz, or 57 Hz frames for TVs that cannot hold 54.7 Hz. Only blank lines are dropped; games run about 4 % faster at 57 Hz, and the sound board keeps its own clock | Video Settings |
-| CRT Adjust | H-Size, H-Position, V-Shift and Auto-Width for analog CRTs, on a sync centred for a standard 15 kHz screen. HDMI shows the adjusted picture too | Video Settings (Scandoubler Fx off) |
+| Video Timing | The board's own 54.7 Hz, or 57 Hz frames for TVs that cannot hold 54.7 Hz. Only blank lines are dropped; games run about 4 % faster at 57 Hz, and the sound board keeps its own clock. It can be changed while a game runs, and a CRT keeps its sync | Video Settings |
+| CRT Adjust | H-Size, H-Position, V-Shift and Auto-Width for analog CRTs, on a sync centred for a standard 15 kHz screen that never stops: the picture is black while a game loads. HDMI shows the adjusted picture too | Video Settings (Scandoubler Fx off) |
 | CRT V-Size (experimental) | Picture height in steps of 3 lines. PVM mode shows every line once with more or fewer lines per frame; Cabinet mode keeps the board's timing and redraws the picture | Video Settings (CRT Adjust on) |
 | DIP Switches page | MAME's switches as OSD options in alphabetical order, MAME's defaults first, plus Service Credit and Tilt buttons. No switches are stored in the MRAs | DIP Switches |
 | Service Mode | Opens the game's operator menu; the Test button does the same | Main page |
