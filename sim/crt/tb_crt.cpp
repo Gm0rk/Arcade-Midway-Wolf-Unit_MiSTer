@@ -26,8 +26,19 @@
 //    -cabinet    V-Size Cabinet mode (default PVM)
 //    -frames n   frames to run (default 30)
 //    -change f n V-Size n from board frame f on (checks use the last setting)
-//    -vtot n     board frame length in lines (277, 263: the 57 / 60 Hz Video
-//                Timing settings; the checks assume 289)
+//    -vtot n     277: the 57 Hz Video Timing setting from the start (the
+//                board then drops 12 blank lines a frame, as tms34010.sv
+//                does: the budget restarts at VSBLNK from the option the
+//                stage hands back)
+//    -vtchange f n  the OSD's Video Timing changed to n (277 or 289) at board
+//                frame f, while the game runs; every output frame from 3
+//                frames before it on must then have 3 VSync lines and a length between 240
+//                and 340 lines (a lost VSync would double it); with no
+//                V-Size only 289- and 277-line frames and 254 picture lines
+//                (V-Shift above -8); with a V-Size, after 8 frames of CRT
+//                V-Size measuring the new frame time, the checks below
+//    -vtline l   with -vtchange: the change comes at line l of that frame
+//                (default 0), to try every phase of the board's frame
 //    -log file   every output line: frame, line, clocks from VSync, dots,
 //                hash of the dots, first and last dot
 //  Built with -DNO_VSIZE it drives a stage without the V-Size ports (the
@@ -38,6 +49,9 @@
 
 #include "Vwunit_crt.h"
 #include "verilated.h"
+#ifdef DBG
+#include "Vwunit_crt___024root.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -50,7 +64,8 @@ static Vwunit_crt *top;
 
 // board raster (dots, lines)
 static const int HTOT = 506, H0 = 101, H1 = 501, HSW = 43;
-static int VTOT = 289;                                   // -vtot: 277 / 263 (57 / 60 Hz timings)
+static const int VNAT = 289;                             // the game's own frame length
+static int VTOT = 289;                                   // this frame's length (VNAT, or 277 with the 57 Hz option)
 static const int V0 = 20, V1 = 274, VSW = 3;
 
 struct Line {
@@ -70,7 +85,8 @@ int main(int argc, char **argv)
 	Verilated::commandArgs(argc, argv);
 	bool off = false, cab = false, autow = false;
 	int vsize = 0, hsize = 0, hpos = 0, vshift = 0, frames = 30;
-	int change_at = -1, change_to = 0;
+	int change_at = -1, change_to = 0, vt_at = -1, vt_to = 289, vt_line = 0;
+	bool vt57 = false;
 	const char *logname = nullptr;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "-off")) off = true;
@@ -82,7 +98,9 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-vshift") && i + 1 < argc) vshift = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-frames") && i + 1 < argc) frames = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-log") && i + 1 < argc) logname = argv[++i];
-		else if (!strcmp(argv[i], "-vtot") && i + 1 < argc) VTOT = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-vtot") && i + 1 < argc) vt57 = (atoi(argv[++i]) == 277);
+		else if (!strcmp(argv[i], "-vtchange") && i + 2 < argc) { vt_at = atoi(argv[++i]); vt_to = atoi(argv[++i]); }
+		else if (!strcmp(argv[i], "-vtline") && i + 1 < argc) vt_line = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-change") && i + 2 < argc) { change_at = atoi(argv[++i]); change_to = atoi(argv[++i]); }
 		else { fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
 	}
@@ -92,6 +110,8 @@ int main(int argc, char **argv)
 	top->crt_en = off ? 0 : 1;
 	top->autow = autow;
 	top->scandoubler = 0;
+	top->vt57 = vt57;
+	top->nat_lines = VNAT;
 	top->hsize_osd = hsize & 31;
 	top->hpos_osd = hpos >= 0 ? hpos : 97 + hpos;
 	top->vshift_osd = vshift & 31;
@@ -108,6 +128,8 @@ int main(int argc, char **argv)
 	uint64_t clk = 0;
 	int ph = 0, h = 0, v = 0;
 	int in_frames = 0;
+	bool vt_changed = false;
+	int vt_f0 = 0;                            // board frame of the change
 
 	while (in_frames < frames) {
 		// board side: a dot every 12 clocks; signals change with the dot enable
@@ -150,7 +172,24 @@ int main(int argc, char **argv)
 		hs_d = hs; vs_d = vs;
 
 		if (ce) {
-			if (++h == HTOT) { h = 0; if (++v == VTOT) { v = 0; in_frames++; } }
+			if (++h == HTOT) {
+				h = 0;
+				if (++v == V1) VTOT = VNAT - (top->vt_frame ? VNAT - 277 : 0);   // the drop budget restarts at VSBLNK
+				if (v == VTOT) {
+					v = 0; in_frames++;
+#ifdef DBG
+					{ auto *r = top->rootp;
+					  printf("D board_frame_end %d len=%d: centred=%d frames_ok=%d lines_ok=%d fl_m=%d fl_v=%d fl_nat=%d cap_cur=%d cap_prv=%d vs_line=%d na_m=%d ln=%d\n", in_frames, VTOT,
+					         r->wunit_crt__DOT__sync_center__DOT__centred, r->wunit_crt__DOT__sync_center__DOT__frames_ok, r->wunit_crt__DOT__sync_center__DOT__lines_ok,
+					         r->wunit_crt__DOT__sync_center__DOT__fl_m, r->wunit_crt__DOT__sync_center__DOT__fl_v, r->wunit_crt__DOT__sync_center__DOT__fl_nat,
+					         r->wunit_crt__DOT__sync_center__DOT__cap_cur, r->wunit_crt__DOT__sync_center__DOT__cap_prv, r->wunit_crt__DOT__sync_center__DOT__vs_line,
+					         r->wunit_crt__DOT__sync_center__DOT__na_m, r->wunit_crt__DOT__sync_center__DOT__ln); }
+#endif
+				}
+				if (in_frames == vt_at && v == vt_line && h == 0) {   // the OSD option changes here
+					vt57 = (vt_to == 277); top->vt57 = vt57; vt_f0 = vt_at; vt_at = -1; vt_changed = true;
+				}
+			}
 		}
 		if (in_frames == change_at) {             // a new V-Size from this board frame on
 			vsize = change_to;
@@ -188,7 +227,27 @@ int main(int argc, char **argv)
 		       F.vs_lines, pic, lmin, lmax);
 	}
 	if (log) fclose(log);
-	if (off || nf < 4) return 0;
+	int tbad = 0;
+	if (vt_changed && !off) {
+		// After the change: VSync, three lines wide, in every frame (a lost one
+		// would show as a frame twice the length). V-Size 0: also only the two
+		// frame lengths, and the whole picture, from the change on. With a
+		// V-Size, CRT V-Size measures the new frame time again (a few frames of
+		// its own retiming), then the last 3 frames get the full checks below.
+		const int settle = vt_f0 + 8;
+		for (int f = std::max(5, vt_f0 - 3); f < nf; f++) {
+			Frame &F = out[f];
+			int pic = 0;
+			for (auto &L : F.lines) if (!L.dots.empty()) pic++;
+			int n = (int)F.lines.size();
+			bool ok = F.vs_lines == VSW && n >= 240 && n <= 340;
+			if (vsize == 0) ok = ok && (n == VNAT || n == 277) && (vshift < -7 || pic == 254);
+			else if (f >= settle) ok = ok && pic == (cab ? 254 + 3 * vsize : 254);
+			if (!ok && tbad++ < 10) printf("FAIL frame %d: %d lines, %d VSync lines, %d picture lines\n", f, n, F.vs_lines, pic);
+		}
+		printf(tbad ? "%d transition checks failed\n" : "transition: OK\n", tbad);
+	}
+	if (off || nf < 4) return tbad ? 1 : 0;
 
 	// checks over the last 3 whole frames
 	const int64_t frame_clk = (int64_t)HTOT * VTOT * 12;
@@ -240,5 +299,5 @@ int main(int argc, char **argv)
 		}
 	}
 	printf(bad ? "%d checks failed\n" : "checks: OK\n", bad);
-	return bad ? 1 : 0;
+	return (bad || tbad) ? 1 : 0;
 }
