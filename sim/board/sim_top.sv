@@ -157,6 +157,7 @@ midway_wunit board
 	.pal_ring       (pal_ring),
 	.prog_base      (prog_base),
 	.vtiming        (1'b0),
+	.frame_native   (),
 
 	.in0            (in0 & ~macro_press & ~kode_press0),   // active low
 	.in1            (in1 & ~kode_press1),
