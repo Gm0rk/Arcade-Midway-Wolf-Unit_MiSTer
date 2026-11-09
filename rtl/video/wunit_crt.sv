@@ -65,6 +65,8 @@ module wunit_crt
 	input       [4:0] vshift_osd,    // V-Shift, 5-bit two's complement
 	input       [3:0] vsize_osd,     // V-Size: OSD index 0..7 = 0..+7, 8..14 = -7..-1 (+ taller)
 	input             vsize_mode,    // V-Size mode: 0 PVM (retimed lines), 1 Cabinet (native timing)
+	input             vt57,          // Video Timing option: 1 = the 57 Hz frame (277 lines)
+	input       [9:0] nat_lines,     // the game's own frame length (VTOTAL + 1), from the board
 
 	// board video (RGB after overlays), active-high sync and blanking
 	input       [7:0] r_in,
@@ -78,6 +80,9 @@ module wunit_crt
 	// centred sync for the native path (arcade_video)
 	output            c_hs,
 	output            c_vs,
+
+	// the Video Timing option, taken at a frame start: for the board
+	output            vt_frame,
 
 	// CRT Adjust path
 	output reg        crt_on,
@@ -133,7 +138,10 @@ wire signed [8:0] hpos_usr = (hpos_d <= 7'd48) ? $signed({2'b00, hpos_d})
 //----------------------------------------------------------------------------
 
 wire c_vb;
-wire [9:0] fr_lines;               // measured lines per frame (0 until measured)
+wire [9:0] fr_lines;               // lines in the frame in progress (0 until measured)
+wire [9:0] cap_l;                  // the 57 Hz frame length (0: none), as the board has it
+wire       vt_retime;              // Video Timing just changed (one frame)
+assign vt_frame = (cap_l != 10'd0);
 
 sync_center #(.T2(572), .HW(38), .VC(138), .VW(3)) sync_center
 (
@@ -144,6 +152,10 @@ sync_center #(.T2(572), .HW(38), .VC(138), .VW(3)) sync_center
 	.hb_in    (hb_in),
 	.vb_in    (vb_in),
 	.vlate    (crt_on),              // CRT Adjust sends the picture a line late
+	.cap_in   (vt57 ? 10'd277 : 10'd0),
+	.nat_in   (nat_lines),
+	.cap_out  (cap_l),
+	.retime_o (vt_retime),
 	.hs_out   (c_hs),
 	.vs_out   (c_vs),
 	.vb_out   (c_vb),
@@ -282,8 +294,10 @@ crt_vsize #(
 
 // Lines in a frame for CRT Adjust's V-Shift (a negative one is a delay of
 // frame - N lines, so the delay must follow the frame length): sync_center's
-// measurement (it only takes a length seen twice, so it rides out a change
-// of raster), except while PVM mode retimes the frame. Then it is counted on
+// length for the frame in progress (measured, it only takes a length seen
+// twice, so it rides out a change of raster; changed with the frame when
+// Video Timing switches, so the first 57 Hz frame is not a delay too long),
+// except while PVM mode retimes the frame. Then it is counted on
 // crt_vsize's stream, frame by frame: the frame changes a line a frame while
 // V-Size ramps, and the delay moving with it keeps VSync in place. After
 // V-Size goes back to 0 the ramp down takes up to 21 frames, so the count
@@ -307,8 +321,23 @@ always @(posedge clk) begin
 end
 // (the board's 289 until sync_center has measured a frame: CRT Adjust's own
 // fallback is its VTOTAL, now 320)
+//
+// When Video Timing changes while PVM V-Size is on, crt_vsize measures the
+// new frame time again and sends a few frames of its own length first (it
+// drops to pass-through, then retimes). A delay that follows those lengths
+// frame by frame (this frame's delay is the last frame's length) turns each
+// step into a bigger one, and VSync goes missing for a few frames. For 12
+// frames from the change the delay goes by the length PVM mode ends up with
+// instead: the game's frame plus the lines V-Size adds.
+reg  [3:0] vt_hold = 4'd0;
+always @(posedge clk) begin
+	if (vt_retime)                       vt_hold <= 4'd12;
+	else if (vz_vs & ~vz_vs_d && vt_hold != 4'd0) vt_hold <= vt_hold - 4'd1;
+end
+wire [9:0] vt_pvm = fr_lines + {{4{vsize_s[5]}}, vsize_s};
 reg  [9:0] vt_lines = 10'd289;
-always @(posedge clk) vt_lines <= (pvm_hold != 5'd0 && vz_lines != 10'd0) ? vz_lines
+always @(posedge clk) vt_lines <= (vt_hold != 4'd0 && ~vsize_cab && vsize_s != 6'sd0 && fr_lines != 10'd0) ? vt_pvm
+                                : (pvm_hold != 5'd0 && vz_lines != 10'd0) ? vz_lines
                                 : (fr_lines != 10'd0)                    ? fr_lines : 10'd289;
 
 //----------------------------------------------------------------------------
