@@ -48,6 +48,7 @@ module midway_wunit
 	                                 // 0, or the MRA's patched copy (see "Program ROM cache")
 	input             vtiming,       // MiSTer option: 0 native frame (54.7 Hz), 1 277 lines
 	                                 // (57.1 Hz); see "Video timing"
+	output      [9:0] frame_native,  // the game's own frame length in lines (for the analog sync)
 
 	// inputs as the CPU reads them (active low): IN0, IN1, DSW, IN2
 	input      [15:0] in0,
@@ -259,6 +260,7 @@ tms34010 #(
 	.ce_vclk    (ce_vclk),
 	.pause      (pause),
 	.frame_lines(frame_lines),
+	.frame_native(frame_native),
 
 	.mem_addr   (mem_addr),
 	.mem_baddr  (mem_baddr),
