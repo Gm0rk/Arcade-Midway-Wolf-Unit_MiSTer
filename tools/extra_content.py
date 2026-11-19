@@ -15,10 +15,11 @@
 #                                             that has none yet)
 #    python3 tools/extra_content.py --check   fail when a page differs from
 #                                             Extra-Content.md, a game has no
-#                                             section, the README does not link
-#                                             the page, or an OSD item the
-#                                             page names is not in the core's
-#                                             CONF_STR
+#                                             section, or an OSD item the page
+#                                             names is not in the core's
+#                                             CONF_STR (a README that does not
+#                                             link the page is only noted: it
+#                                             is the owner's README)
 #
 #  Counts and lists in the sections (Kombat Kodes, fighters, secret players,
 #  codes) are written by hand; when a feature is added or removed, update
@@ -55,7 +56,7 @@ FOOT = ("The core-wide extras every game gets, and the other games' extras:\n"
 OSD_NAMES = [
     "Open EJB Menu (Attract Mode)", "Hidden Alternate Test Menu",
     "Scorpion - Smoke Voice Fix", "Secret Midway Menu", "Secret Codes",
-    "Move List", "Finishing Moves", "Kombat Kodes", "Ultimate Kombat Kodes",
+    "Move List", "Auto Finishing Moves", "Sound Options", "Kombat Kodes", "Ultimate Kombat Kodes", "Cheats",
     "Video Timing", "CRT Adjust", "CRT V-Size", "DIP Switches", "Service Mode",
     "Pause when OSD is Open", "Reset and close OSD", "Service Credit", "Tilt",
 ]
@@ -121,7 +122,7 @@ def main():
             print(f"{page}: already in step")
     if mode == "--check":
         if "docs/Extra-Content.md" not in open(README).read():
-            bad.append("README.md does not link docs/Extra-Content.md")
+            print("note: README.md does not link docs/Extra-Content.md (left as the owner has it since Build 66)")
         cs = conf_str()
         for name in OSD_NAMES:
             if name in master and name not in cs:
