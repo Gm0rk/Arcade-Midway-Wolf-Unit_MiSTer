@@ -7,14 +7,15 @@ An FPGA implementation of the Midway Wolf Unit arcade board (1994-1997), the
 TMS34010-based platform behind Mortal Kombat 3, Ultimate Mortal Kombat 3, WWF
 WrestleMania, 2 On 2 Open Ice Challenge, NBA Hangtime and Rampage World Tour.
 
-## Contents
+## Table of Contents
 
 - [Hardware](#hardware)
 - [Games](#games)
-- [Features](#features)
+- [Timing and resources](#timing-and-resources)
 - [ROMs](#roms)
 - [Credits and references](#credits-and-references)
 - [License](#license)
+- [Extra content](docs/Extra-Content.md)
 
 ## Hardware
 
@@ -31,36 +32,49 @@ WrestleMania, 2 On 2 Open Ice Challenge, NBA Hangtime and Rampage World Tour.
 
 ## Games
 
-| Game | MRA set | Title Screen | Gameplay |
+Each game has its own page in [`docs`](docs) with its controls and
+game-specific features. Everything the core adds, core-wide and per game, is
+listed in [Extra content](docs/Extra-Content.md).
+
+| Game | Main set | Title Screen | Gameplay |
 |---|---|---|---|
-| [2 On 2 Open Ice Challenge](docs/2-On-2-Open-Ice-Challenge.md) | openice (rev 1.21) + rev 1.2A | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NHL_Open_Ice.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NHL_Open_Ice_2.png" width="300"> |
-| [Mortal Kombat 3](docs/Mortal-Kombat-3.md) | mk3 (rev 2.1) + rev 2.0, 1.0, p4.0 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Mortal_Kombat_3.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Mortal_Kombat_3_2.png" width="300"> |
-| [NBA Hangtime](docs/NBA-Hangtime.md) | nbahangt (L1.3) + M1.3, L1.2, M1.2, L1.1, M1.1 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Hangtime.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Hangtime_2.png" width="300"> |
-| [NBA Maximum Hangtime](docs/NBA-Hangtime.md) | nbamht (L1.03) + L1.0, M1.0, L0.9 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Maximum_Hangtime.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Maximum_Hangtime_2.png" width="300"> |
-| [Rampage World Tour](docs/Rampage-World-Tour.md) | rmpgwt (rev 1.3) + rev 1.1 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Rampage_World_Tour.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Rampage_World_Tour_2.png" width="300"> |
-| [Ultimate Mortal Kombat 3](docs/Ultimate-Mortal-Kombat-3.md) | umk3 (rev 1.2) + rev 1.1, 1.0 + hack: Plus | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3_2.png" width="300"> |
-| [WWF WrestleMania](docs/WWF-WrestleMania.md) | wwfmania (rev 1.30) + rev 1.20, 1.1, proto 2.01 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/WWF_Wrestlemania.png" width="300"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/WWF_Wrestlemania_2.png" width="300"> |
+| [2 On 2 Open Ice Challenge](docs/2-On-2-Open-Ice-Challenge.md) | openice (rev 1.21) + rev 1.2A | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NHL_Open_Ice.png" width="300" alt="2 On 2 Open Ice Challenge title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NHL_Open_Ice_2.png" width="300" alt="2 On 2 Open Ice Challenge gameplay"> |
+| [Mortal Kombat 3](docs/Mortal-Kombat-3.md) | mk3 (rev 2.1) + rev 2.0, 1.0, p4.0 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Mortal_Kombat_3.png" width="300" alt="Mortal Kombat 3 title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Mortal_Kombat_3_2.png" width="300" alt="Mortal Kombat 3 gameplay"> |
+| [NBA Hangtime](docs/NBA-Hangtime.md) | nbahangt (L1.3) + M1.3, L1.2, M1.2, L1.1, M1.1 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Hangtime.png" width="300" alt="NBA Hangtime title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Hangtime_2.png" width="300" alt="NBA Hangtime gameplay"> |
+| [NBA Maximum Hangtime](docs/NBA-Hangtime.md) | nbamht (L1.03) + L1.0, M1.0, L0.9 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Maximum_Hangtime.png" width="300" alt="NBA Maximum Hangtime title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/NBA_Maximum_Hangtime_2.png" width="300" alt="NBA Maximum Hangtime gameplay"> |
+| [Rampage World Tour](docs/Rampage-World-Tour.md) | rmpgwt (rev 1.3) + rev 1.1 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Rampage_World_Tour.png" width="300" alt="Rampage World Tour title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Rampage_World_Tour_2.png" width="300" alt="Rampage World Tour gameplay"> |
+| [Ultimate Mortal Kombat 3](docs/Ultimate-Mortal-Kombat-3.md) | umk3 (rev 1.2) + rev 1.1, 1.0 + hack: Plus | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3.png" width="300" alt="Ultimate Mortal Kombat 3 title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/Ultimate_Mortal_Kombat_3_2.png" width="300" alt="Ultimate Mortal Kombat 3 gameplay"> |
+| [WWF WrestleMania](docs/WWF-WrestleMania.md) | wwfmania (rev 1.30) + rev 1.20, 1.1, proto 2.01 | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/WWF_Wrestlemania.png" width="300" alt="WWF WrestleMania title screen"> | <img src="https://github.com/Gm0rk/Arcade-Midway-Wolf-Unit_MiSTer/blob/main/media/WWF_Wrestlemania_2.png" width="300" alt="WWF WrestleMania gameplay"> |
 
 
-## Features
+## Timing and resources
 
-- Video Timing in the OSD: the board's own 54.7 Hz, or 57 Hz frames for TVs
-  that do not hold 54.7 Hz. Only blank lines are dropped, so the whole
-  picture is still sent; games run about 4 % faster at 57 Hz (the sound
-  board keeps its own clock: music plays at its normal pitch and tempo)
-- Fixed AI Difficulty (MK3, UMK3, WWF WrestleMania, Open Ice, NBA Hangtime,
-  Maximum Hangtime): holds the CPU opponent at one level from the OSD (Off by
-  default): MK3 and UMK3's ten levels, 0 to 9, or the difficulty adjustment's own
-  scale in the others (1 to 10, the Hangtimes 1 to 5). Rampage World Tour never
-  reads its difficulty adjustment, so it has none
-- Cheats menu (MK3, UMK3 but not its Plus hack, WWF WrestleMania, Open Ice, NBA Hangtime, Maximum
-  Hangtime, Rampage World Tour): the MAME cheat collection's cheats, switched on and off from the OSD.
-  (see the [cheat credits](#cheat-credits))
+Built with Quartus Prime 17.0.2 Lite for the DE10-Nano (Cyclone V
+5CSEBA6U23I7), timing model Slow 1100 mV 100 C. Timing and resource use are
+from the Build 63 compilation.
+
+Timing is met on every clock, and on every hold, recovery, removal and minimum
+pulse width check. The margins move a little with every compilation.
+
+| Clock | Frequency | Setup slack |
+|---|---|---|
+| System (core PLL) | 96 MHz | 0.741 ns |
+| HDMI PLL | 148.54 MHz | 0.143 ns |
+
+Every other clock has at least 3.4 ns of setup slack.
+
+| Resource | Used |
+|---|---|
+| Logic (ALMs) | 30,656 / 41,910 (73 %) |
+| Block RAM (M10K blocks) | 450 / 553 (81 %) |
+| DSP blocks | 67 / 112 (60 %) |
 
 ## ROMs
 
-ROMs are not included in this repository; use your own dumps of the
-games. Sets follow MAME 0.289 and HBMAME 289.4 merged sets.
+ROMs are **not** included in this repository; you need your own dumps of the
+games.  Use **merged** ROM sets (MAME 0.289). Files are found by CRC.  Put the zips in `games/mame`, the MRA files in
+`_Arcade` and the core in `_Arcade/cores`. The Ultimate Mortal Kombat 3 hack, Plus,
+is an HBMAME set (289.4): its zip goes in `games/hbmame`.
 
 ## Credits and references
 
@@ -79,6 +93,8 @@ games. Sets follow MAME 0.289 and HBMAME 289.4 merged sets.
   logos (Midway)
 - [Template_MiSTer](https://github.com/MiSTer-devel/Template_MiSTer),
   [MiSTer-CRT-Adjust](https://github.com/rmonic79/MiSTer-CRT-Adjust)
+- ppriest: [MiSTer-CoreSkill](https://github.com/ppriest/MiSTer-CoreSkill),
+  the arcade core guidance used while developing and checking this core
 
 ### Cheat credits
 
