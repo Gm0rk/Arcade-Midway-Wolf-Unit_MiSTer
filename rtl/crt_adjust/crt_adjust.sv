@@ -57,6 +57,18 @@
 //  ─── License ───────────────────────────────────────────────────────────────
 //  Author: Umberto Parisi (rmonic79), 2026.
 //  Distributed under GNU GPL v3 or later.
+//
+//  Taken from github.com/rmonic79/MiSTer-CRT-Adjust, rtl/crt_adjust.sv as of
+//  c682de9 (2026-08-06; the file last changed upstream in f098b95,
+//  2026-07-23), through the Y Unit core this core started from (Arcade-
+//  Midway-Wolf-Unit Build 1, 2026-10-06). Modified, each change marked where
+//  it is:
+//    - the input `vtotal_in`: the real frame length, for a negative V-Shift
+//      (from Arcade-Midway-Y-Unit);
+//    - the sign extension of `hoffset` in content-shift mode: a negative
+//      H-Position blanked the picture (from Arcade-ITech8);
+//    - V-Shift's delayed VSync from a line counter instead of a shift
+//      register read at a tap (Arcade-Midway-Wolf-Unit, 2026-11-07).
 //============================================================================
 
 // ----------------------------------------------------------------------------
