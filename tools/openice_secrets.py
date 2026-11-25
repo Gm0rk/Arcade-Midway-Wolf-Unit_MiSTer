@@ -29,7 +29,7 @@
 #      puck gives the plain move), not checked in play.
 #
 #  Both revisions (1.21, 1.2A) have the same tables. The core shows them in
-#  the Secret Codes window (tools/move_list.py, from openice_secrets.txt,
+#  the Secret Code List window (tools/move_list.py, from openice_secrets.txt,
 #  which --write makes), each player with the full name (FULL_NAMES).
 #
 #  Usage:
