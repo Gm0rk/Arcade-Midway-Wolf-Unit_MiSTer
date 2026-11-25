@@ -1,6 +1,6 @@
 <misterromdescription>
 	<name>NBA Hangtime (ver M1.3 10/10/96)</name>
-	<mratimestamp>20261011</mratimestamp>
+	<mratimestamp>20261118</mratimestamp>
 	<mameversion>0289</mameversion>
 	<setname>nbahangtm13</setname>
 	<year>1996</year>
@@ -16,7 +16,7 @@
 0x502000 graphics (5 x 4 MB slots of MAME's video region: 0 1 2 3 -- 5 -- --)
 	</romstruct>
 	<rom index="1">
-		<part>04 00 01 02 03 FF 04 FF FF FF 00 00 00 00 01 00</part>
+		<part>04 00 01 02 03 FF 04 FF FF FF 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 13 D9 00 4D 1F 03 00 00 00 00 00 00</part>
 	</rom>
 	<rom index="0" zip="nbahangtm13.zip|nbahangt.zip" md5="9445db7d4240e0fa52f79453d1725b06" type="merged">
 		<!-- program ROM -->
@@ -64,4 +64,59 @@
 		</interleave>
 	</rom>
 	<nvram index="2" size="49152"/>
+	<cheats size="8" max="16">
+		<cheat name="Finish this Quarter Now!">
+			A037 1180 0001 00FF
+			A137 1180 0000 FFFF
+		</cheat>
+		<cheat name="Infinite Quarter Time">
+			A037 1100 000A 00FF
+			A137 1100 0503 FFFF
+		</cheat>
+		<cheat name="Infinite Shot Time">
+			9D37 1100 0A00 FF00
+		</cheat>
+		<cheat name="No Shot Time Left Now!">
+			9D37 1180 0000 FF00
+		</cheat>
+		<cheat name="On Fire: P1 + P2 Teams">
+			D636 1100 0F00 FF00
+			DF36 1100 0400 FF00
+			E336 1100 FF00 FFFF
+		</cheat>
+		<cheat name="On Fire: P1 Team">
+			D636 1100 0300 FF00
+			DF36 1100 0400 FF00
+			E036 1100 2000 FFFF
+		</cheat>
+		<cheat name="On Fire: P2 Team">
+			D636 1100 0C00 FF00
+			DF36 1100 0400 FF00
+			E036 1100 0000 FFFF
+		</cheat>
+		<cheat name="P1 Score always 0">
+			B437 1100 0000 FF00
+		</cheat>
+		<cheat name="P1 Score always 150">
+			B437 1100 9600 FF00
+		</cheat>
+		<cheat name="P1 Set score = 0 Now!">
+			B437 1180 0000 FF00
+		</cheat>
+		<cheat name="P1 Set score = 150 Now!">
+			B437 1180 9600 FF00
+		</cheat>
+		<cheat name="P2 Score always = 0">
+			B537 1100 0000 FF00
+		</cheat>
+		<cheat name="P2 Score always = 150">
+			B537 1100 9600 FF00
+		</cheat>
+		<cheat name="P2 Set score = 0 Now!">
+			B537 1180 0000 FF00
+		</cheat>
+		<cheat name="P2 Set score = 150 Now!">
+			B537 1180 9600 FF00
+		</cheat>
+	</cheats>
 </misterromdescription>
