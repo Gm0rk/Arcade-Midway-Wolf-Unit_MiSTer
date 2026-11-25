@@ -1,6 +1,6 @@
 <misterromdescription>
 	<name>Rampage: World Tour (rev 1.1)</name>
-	<mratimestamp>20261011</mratimestamp>
+	<mratimestamp>20261116</mratimestamp>
 	<mameversion>0289</mameversion>
 	<setname>rmpgwt11</setname>
 	<year>1997</year>
@@ -59,4 +59,54 @@
 		</interleave>
 	</rom>
 	<nvram index="2" size="49152"/>
+	<cheats size="8" max="16">
+		<cheat name="Finish this Round Now!">
+			511A 1380 0000 FF00
+		</cheat>
+		<cheat name="P1 Always be V.E.R.N.">
+			E25A 1100 0100 FF00
+		</cheat>
+		<cheat name="P1 Become V.E.R.N. Now!">
+			515A 1180 4B00 FF00
+		</cheat>
+		<cheat name="P1 Game Over Now!">
+			515A 1180 6000 FF00
+		</cheat>
+		<cheat name="P1 Infinite Energy">
+			235A 1100 6400 FF00
+		</cheat>
+		<cheat name="P1 Infinite Lives">
+			215A 1100 0A00 FF00
+		</cheat>
+		<cheat name="P2 Always be V.E.R.N.">
+			E25E 1100 0100 FF00
+		</cheat>
+		<cheat name="P2 Become V.E.R.N. Now!">
+			515E 1180 4B00 FF00
+		</cheat>
+		<cheat name="P2 Game Over Now!">
+			515E 1180 6000 FF00
+		</cheat>
+		<cheat name="P2 Infinite Energy">
+			235E 1100 6400 FF00
+		</cheat>
+		<cheat name="P2 Infinite Lives">
+			215E 1100 0A00 FF00
+		</cheat>
+		<cheat name="P3 Always be V.E.R.N.">
+			E262 1100 0100 FF00
+		</cheat>
+		<cheat name="P3 Become V.E.R.N. Now!">
+			5162 1180 4B00 FF00
+		</cheat>
+		<cheat name="P3 Game Over Now!">
+			5162 1180 6000 FF00
+		</cheat>
+		<cheat name="P3 Infinite Energy">
+			2362 1100 6400 FF00
+		</cheat>
+		<cheat name="P3 Infinite Lives">
+			2162 1100 0A00 FF00
+		</cheat>
+	</cheats>
 </misterromdescription>
