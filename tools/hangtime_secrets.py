@@ -24,7 +24,7 @@
 #      player of each team enters it; Tournament Mode (flag 1) is refused
 #      with a single human player.
 #
-#  The core shows both lists in the Secret Codes window (tools/move_list.py
+#  The core shows both lists in the Secret Code List window (tools/move_list.py
 #  lays out the pages from hangtime_secrets.txt, which --write makes), each
 #  entry with the person's full name (FULL_NAMES below). The ROM has no
 #  full names (the game shows a surname plate): they come from the games'
