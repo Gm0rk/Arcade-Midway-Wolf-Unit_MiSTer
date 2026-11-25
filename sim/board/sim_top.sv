@@ -28,8 +28,32 @@ module sim_top
 	input             code_start,    // one clock: enter the hidden menu code
 	input       [1:0] code_sel,      // 1 EJB menu, 2 Secret Midway Menu
 	input             kode_sel,      // one clock: pick Kombat Kode kode_idx
-	input       [5:0] kode_idx,
+	input       [6:0] kode_idx,
+	input             kode_clr,      // one clock: Clear Kombat Kode
+	input             kode_plus,     // UMK3 Plus: its own Ultimate Kombat Kodes
 	input      [15:0] kode_state,    // the game's state variable, main RAM word (0: none)
+	input             lvl_on,        // Fixed AI Difficulty: the CPU level word holds lvl_val
+	input       [3:0] lvl_val,
+	input      [15:0] lvl_wa,        // the CPU level word, main RAM word (the MRA's)
+	// cheats (the ioctl port of ROM index 255, as the top level gives it)
+	input             ch_en,
+	input             ch_clr,
+	input             ch_dl,
+	input             ch_wr,
+	input      [25:0] ch_wi,
+	input      [15:0] ch_wd,
+	output            ch_ovf,
+	output      [5:0] ch_units,
+	// the attract sound's lowering (the MRA's two units; at_en: OSD Sound Options, Attract Sound Always On)
+	input             at_en,
+	input      [18:0] at_a0,
+	input      [15:0] at_w0,
+	input      [18:0] at_a1,
+	input      [15:0] at_w1,
+	// Fixed AI Difficulty on Open Ice, WWF, the Hangtimes (the MRA's call sites; dif_en: the OSD option)
+	input             dif_en,
+	input       [3:0] dif_val,
+	input      [75:0] dif_a,
 	output            kode_info_req, // the player's OSD message
 	output      [7:0] kode_info,
 	input      [15:0] in0,
@@ -84,7 +108,20 @@ module sim_top
 	output     [27:0] dbg_waddr,
 	output     [15:0] dbg_wdata,
 	output            dbg_dma_irq,   // INT1
-	output            dbg_dma_drawn  // the blitter has drawn and waits for its timer
+	output            dbg_dma_drawn, // the blitter has drawn and waits for its timer
+
+	// CPU reads as the CPU takes them (tb_board -rdlog): word address, the data it
+	// got and its PC (a bit address)
+	output            dbg_rd,
+	output     [27:0] dbg_raddr,
+	output     [15:0] dbg_rdata,
+	output     [31:0] dbg_rpc,
+
+	// a cheat poke the board has just written (tb_board checks it)
+	output            dbg_pk_done,
+	output     [17:0] dbg_pk_wa,
+	output     [15:0] dbg_pk_mask,
+	output     [15:0] dbg_pk_data
 );
 
 wire [24:1] cpu_sd_addr;
@@ -135,6 +172,8 @@ wunit_kodes kodes
 	.reset     (reset),
 	.sel       (kode_sel),
 	.sel_idx   (kode_idx),
+	.clr       (kode_clr),
+	.plus      (kode_plus),
 	.state_wr  (kstate_wr),
 	.state_val (kstate_val),
 	.frame     (vid_vb & ~vb_d),
@@ -156,6 +195,9 @@ midway_wunit board
 	.io_remap       (io_remap),
 	.pal_ring       (pal_ring),
 	.prog_base      (prog_base),
+	.lvl_on         (lvl_on),
+	.lvl_val        (lvl_val),
+	.lvl_wa         (lvl_wa),
 	.vtiming        (1'b0),
 	.frame_native   (),
 
@@ -199,6 +241,23 @@ midway_wunit board
 	.nv_dout        (),
 	.cmos_write     (),
 
+	.ch_en          (ch_en),
+	.ch_clr         (ch_clr),
+	.ch_dl          (ch_dl),
+	.ch_wr          (ch_wr),
+	.ch_wi          (ch_wi),
+	.ch_wd          (ch_wd),
+	.ch_ovf         (ch_ovf),
+	.ch_units       (ch_units),
+	.at_en          (at_en),
+	.at_a0          (at_a0),
+	.at_w0          (at_w0),
+	.at_a1          (at_a1),
+	.at_w1          (at_w1),
+	.dif_en         (dif_en),
+	.dif_val        (dif_val),
+	.dif_a          (dif_a),
+
 	.ram_wr         (ram_wr),
 	.ram_wa         (ram_wa),
 	.ram_wd         (ram_wd),
@@ -220,6 +279,14 @@ midway_wunit board
 assign dbg_wr    = board.cpu_ce & board.mem_ack & board.mem_wr;
 assign dbg_waddr = board.mem_addr;
 assign dbg_wdata = board.mem_wdata;
+assign dbg_rd        = board.cpu_ce & board.mem_ack & board.mem_rd;
+assign dbg_raddr     = board.mem_addr;
+assign dbg_rdata     = board.mem_rdata;
+assign dbg_rpc       = board.cpu_pc;
+assign dbg_pk_done   = board.pk_done;
+assign dbg_pk_wa     = board.pk_wa;
+assign dbg_pk_mask   = board.pk_mask;
+assign dbg_pk_data   = board.pk_data;
 assign dbg_dma_irq   = board.dma_irq;
 assign dbg_dma_drawn = (board.dma.bstate == 5'd23);
 
