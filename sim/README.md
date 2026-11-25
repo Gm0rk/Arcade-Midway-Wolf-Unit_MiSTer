@@ -54,17 +54,74 @@ from frame F (EJB Menu, Secret Midway Menu), `-alt` runs the patched
 program copy (UMK3's Scorpion - Smoke Voice Fix option: the voice fix and the
 EJB Character Endings; `wunit_roms.py` adds the copy to the image and its
 place to the .cfg). `-kode N@F` picks Kombat Kode N at frame F
-(the OSD's "Kombat Kodes" line on status bit 18 + N, as
-`tools/kombat_kodes.py --core` lists them); the player waits for its screen
+(N is the kode player's index, the order of the OSD's "Kombat Kodes" lines,
+as `tools/kombat_kodes.py --core` lists them); the player waits for its screen
 through the state variable in the .cfg (`kode_state`) and the run prints its
-OSD messages. The kode screens need a game in progress, so give the presses
+OSD messages. `-plus` gives the player UMK3 Plus's kodes (the Ultimate Kombat
+Kodes, 47-49, are Plus's own three, and 51-66 its VS kodes, the OSD's Plus VS
+Kodes page: pass it for the `umk3p` set). `-kode-clear F` picks Clear Kombat Kode at
+frame F (the player drops a kode that is waiting or being entered and says
+so). The kode screens need a game in progress, so give the presses
 too: MAME's frame numbers carry over (a fresh CMOS wants a button at frame
 400, then coins, starts and the fighters, e.g. `-press 1300:in2:0001:5`).
+
+`-level N` turns the OSD's Fixed AI Difficulty on at level N (0-9; MK3 and
+UMK3 sets: the .cfg's `lvl_word` is the game's CPU level word, as
+`tools/ai_level.py` finds it). `-lvlfile FILE` lists every write to that word
+as the SDRAM takes it (`fFRAME VALUE`, after the board's replacement), with or
+without `-level`, so a run with the option on and one without show the
+game's own levels and the held one. The writes that matter come at the power-on
+RAM clear and when a game starts, so give the presses too (a fresh CMOS: a
+button at frame 400, coins, then the start button and the fighters).
+
+`-aidiff N` turns the OSD's Fixed AI Difficulty on at level N (1-10) on Open
+Ice, WWF and the Hangtimes: the set's `.cfg` `level_site0` to `level_site3` are the
+index in the program ROM of the CALLAs of the game's difficulty adjustment that
+the board answers with `MOVI N,A0` / `NOP` (`tools/ai_level.py sites()`); `-rdlog` on
+a site's three words shows the words the CPU fetches. Open Ice's game start
+(about 1.2 s of host time per frame, so about 20 minutes):
+`Vsim_top simroms openice out 1000 -aidiff 7 -press 450:in0:0010:5 -press
+700:in2:0001:5 -press 740:in2:0001:5 -press 800:in2:0004:5 -rdlog rd.txt FFB6D5E
+FFB6D60 780 1000` logs the three fetches at frame 801 as `09c0`, `0007`, `0300`;
+without `-aidiff` they are the CALLA's `0d5f`, `9fd0`, `ffd7`.
 
 `-wav FILE` writes the sound board's DAC words (16-bit mono, 31250 Hz).
 `tools/dcs_trace.py dac` compares them with MAME's (`tools/lua/dcs_trace.lua`
 with `DCS_DAC`, same presses): the streams agree word for word as long as
 the 34010 sends its sound commands in the same half buffer as MAME's.
+
+The cheat engine on the board: `-cheat F:FILE` sends the cheat units in FILE
+(one MRA hex string per line; `tools/wolf_cheats.py SET [NAME ...]` writes them)
+at frame F, as Main_MiSTer does (ROM index 255); `-cheatmenu A:B` has the
+cheats off in frames A-B, as with a test menu selected. Every one-shot write
+the board makes is checked in the SDRAM and in the cache (the run exits with 2
+when a word is wrong). `-rdlog FILE LO HI [F0 F1]` logs every CPU read of the
+words LO-HI (hex word addresses) with the PC, the word the CPU got and, for
+main RAM, the word the SDRAM holds; `-rdnofetch` leaves out the program ROM's
+instruction fetches. `-attract F[:A0:W0[:A1:W1]]` switches the attract units
+(OSD Sound Options, Attract Sound Always On) on from frame F: the units
+are the set's `.cfg` `attract_a0` / `attract_w0`, `attract_a1` / `attract_w1`
+(the word's index in the program ROM and the word it becomes, hex) unless
+given. `check_cheats.py ROMDIR` runs the four scenarios (`poke`, `held`,
+`rom`, `attract`) on Rampage and MK3 and checks them (`wunit_roms.py` makes
+the images):
+
+```
+python3 sim/board/check_cheats.py simroms [poke|held|rom|attract ...]
+```
+
+## `cheat/` - the cheat engine on its own
+
+`tb_cheat.cpp` drives `rtl/wunit_cheat.sv` the way Main_MiSTer's transfer
+does: directed checks of the rules in the file's header (RAM units on any
+read, ROM units on instruction fetches only, masks, ORed units, the capacity,
+one-shot writes that fire once, the two attract units: fetches only, at_en and
+en, a unit with word 0 unused), then random transfers and random attract
+units against a model of the same rules.
+
+```
+make && ./obj_dir/Vwunit_cheat [seed [rounds]]
+```
 
 ## `dcs/` - the sound board against MAME's DSP
 
@@ -111,6 +168,17 @@ MAME at the FINISH HIM of a real game (`tools/lua/finishing_moves.lua`) and
 reads the game's result, for every move of a set, with either player
 winning.
 
+Since Build 54 a pick arms the move: it plays at the winner's FINISH HIM, not
+at the pick. By default the bench picks with FINISH HIM already running and
+stops as soon as the player is idle (the lines are those of the pick at the
+FINISH HIM, as before); `-fhat F` picks first and starts FINISH HIM F frames
+later, `-wait N` goes on for up to N idle frames (a move set waits for its
+FINISH HIM, the winner's distance, a retry), `-clear F` uses the OSD's Clear
+line F frames after the pick, `-maxf N` ends the run after N frames, and
+`-opt` different from the winner's fighter (`-char`) picks another fighter's
+move than the winner's. The last line (`-cfg` runs) says `armed 0 / 1`: whether
+a move is still set.
+
 ```
 make -C sim/finish
 sim/finish/obj_dir/Vwunit_finish -umk3 -opt 8 -char 15 -slot 0      # Kitana, Fatality 1
@@ -123,10 +191,83 @@ winner's character as the game numbers it (`tools/finishing_moves.py`'s
 `CHARS`), `-slot` the move (0-5, 6 the Mercy); `-table`, `-winner 2`,
 `-left` (the winner faces left), `-nofinish` and `-kstate` change the rest.
 
+Direct finishers (Build 47): `-cfg FILE` gives the bench an MRA's
+configuration bytes (1056 of them: the flags in byte 15, the sites from byte
+32 on; `-table` defaults to byte 14), and the lines then say `patch on WWWWW`
+and `patch off` when the player turns the board's one-word ROM read patch
+on (word WWWWW) and off. `-take F` has the game start the move F frames
+later (it writes the finishing move type), `-noise F` has it write other
+words, `-reset F` resets the core with the patch on, `-nosite` takes the
+picked move's site away and `-only` makes the set direct finishers only.
+`check_direct.py` runs every move of every MK3 / UMK3 MRA in `mra/` through
+the bench in these ways, both ways round, and compares the lines with a model
+of the player it holds (72,594 runs since Build 74, no ROMs needed):
+
+```
+python3 sim/finish/check_direct.py [BENCH] [MRA_DIR]
+```
+
+Arming (Build 54): the model in `check_direct.py` is a frame-level model of the
+whole player (`Player`: set, waiting for the FINISH HIM, the winner's fighter,
+the window, the program, the game taking or not taking the move, retries in UMK3
+Plus and in a set with the gate off, the Clear line); the runs cover the move set before
+FINISH HIM, set with none running, picked at a winner out of the window who walks
+in or never does, picked for another fighter than the winner, cleared while it
+waits and while it plays, FINISH HIM ending while it waits or plays, and the
+game taking or not taking it (71,810 runs for the 8 MRAs in Build 72). Build 61 adds `-wins N` (the
+loser's rounds won, default 1): with 0 the Mercy waits (message 14, once in a FINISH HIM)
+in a set whose windows hold and every other move plays. UMK3 Plus (Build 72: config byte 15
+bit 3 sets `fd_plus`; bit 2, the gate, is set in its MRA now) has the UMK3 windows less the 9
+pixels either side (Build 73: `MARGIN`; measured in HBMAME, `gate_plus()`), its 55 Close
+moves ending at 68 pixels (`plus_close_q`, `PLUS_HI`), tries a refused move again in the window
+and enters the Mercy whatever `-wins` says. Build 74: UMK3 Plus's own 8 moves (table 3 in `finishing_moves.py`;
+`plus_only_q` in the vh: the player takes them only with `fd_plus`, and answers them with message 8 in any other
+set) are in the Plus MRA's sites, run with the rest, and the other MRAs are checked to say "no such move" for them
+(72,594 runs for the 8 MRAs).
+
+The distance gate (Build 50): the player refuses a move whose window (the set's
+flag, MRA config byte 15 bit 2; the window from `rtl/wunit_finish_moves.vh`) the
+fighters' X distance is outside, with message 10 (too close) or 11 (too far), and
+stops with the same message if they drift out while it plays or with message 4 if
+FINISH HIM ends. `-dist D` sets the distance the fighters start at (default 100), `-ends F`
+makes FINISH HIM end F frames after the player starts, `-walk F D` has the winner
+at distance D from frame F on, and `-nogate` ignores the flag. `check_direct.py` covers both sides of
+each window edge, FINISH HIM ending, walks out of range, a site with no window and
+`-nogate`. `-replay FILE` replays a recorded RAM write
+trace (`FM_DUMP` in the harness) through the same tracker, and
+`check_replay.py` compares its game-state view (FINISH HIM, characters,
+energies, X positions, and from Build 61 whether each fighter has won a round)
+with the game's own in MAME over a whole game:
+
+```
+python3 sim/finish/check_replay.py WTUNIT ROMDIR SET [BENCH] [--winner N] [--char C] [--scenario f|m] [--slot S] [--dist D] [--typed on] [--arm on] [--keep DIR]
+```
+
+`--arm on` (Build 54) has the player pick the move on the replay's first frame instead,
+long before the fight, and checks that it starts on the first frame the game's own
+state allows (FINISH HIM, one fighter's energy 0, the winner the picked fighter, the
+fighters' distance inside the window for a gated direct move; the Mercy also the loser
+having won a round). The Mercy is played in `--scenario m` (round 3 of a 1-1 match,
+where the game takes it); in `--scenario f` (a 2-0 match) the game refuses it even
+typed, and the player must not start it (message 14, the move stays set).
+
+The same frames play in MAME with the direct finishers too: `finishing_moves.py
+--mame ... --rtl BENCH --cfg CONFIG_FILE` (`CONFIG_FILE` the 1056 config bytes
+of the set's MRA) has the harness (`tools/lua/finishing_moves.lua`) read the
+site's program ROM word as 0 from `patch on` to `patch off`, as the board does,
+and stop the player when the game writes the finishing move type. MAME then
+shows whether the game's own matcher, distance condition and handler take the
+move; what it cannot show is the core's SDRAM read path or its real timing.
+With the config's gate flag set, `--gate on` makes the harness refuse a move the
+core's gate refuses (a run the gate lets through is played and the game's verdict
+compared), and `--gate probe` plays every run and writes `gate.txt`: runs where
+the gate refuses a move the game takes are flagged FALSE REFUSAL (the gate must
+have none). `--dists edges` tries each window's edges and one step outside.
+
 ## `crt/` - the analog CRT stage
 
 `tb_crt.cpp` runs `rtl/video/wunit_crt.sv` (centred sync, CRT V-Size, CRT
-Adjust, Auto-Width) on its own with the Wolf Unit raster (506 dots x 289
+Adjust) on its own with the Wolf Unit raster (506 dots x 289
 lines, the picture on dots 101-500 of lines 20-273, a dot every 12 clocks)
 and a test picture whose colours say where each dot came from (R the
 picture line, G/B the column). It prints each output frame (clocks, lines,
@@ -142,7 +283,7 @@ sim/crt/obj_dir/Vwunit_crt -vsize -7 -cabinet -frames 34    # Cabinet, 7 steps s
 sim/crt/obj_dir/Vwunit_crt -vsize 7 -change 30 0 -frames 60 # back to 0, ramping down
 ```
 
-`-hsize`, `-hpos`, `-vshift`, `-autow`, `-off` set the rest of CRT Adjust,
+`-hsize`, `-hpos`, `-vshift`, `-off` set the rest of CRT Adjust,
 `-vtot 277` the 57 Hz Video Timing frame from the start. `-log FILE` writes every
 output line (dots, a hash of them, first and last dot); built with
 `-DNO_VSIZE` the testbench drives a stage without the V-Size ports, so two
@@ -163,7 +304,81 @@ V-Size the lengths must be 289 or 277 and the picture whole (V-Shift above
 -8); with a V-Size, after 8 frames of CRT V-Size measuring the new frame
 time, the whole-frame checks of the last three frames apply as well.
 
-## `movelist/` - the Move List and Secret Codes windows
+## `yc/` - the analog stream through the framework's Y/C encoder
+
+S-Video needs nothing in the core: `sys/yc_out.sv` (compiled in, the .qsf does
+not define `MISTER_DISABLE_YC`) encodes the same analog stream the RGB pins
+carry, when Main_MiSTer sets `vga_mode=svideo`. `yc_tb.sv` wires what the
+core wires from the board's video to the pins (`wunit_crt`, the framework's
+`arcade_video`, the output muxes) and what `sys/sys_top.v` does after that
+(`csync`, `yc_out`); `tb_yc.cpp` feeds it the Wolf raster (as `crt/`) with
+eight 75 % colour bars and the encoder what Main_MiSTer writes for NTSC on the
+96 MHz clock (the 40-bit phase increment, a burst window of 0.9 us to 3.4 us
+after the end of HSync); `check_yc.py` reads the capture (Y, C, syncs and DE
+of the encoder, clock by clock).
+
+```
+make -C sim/yc
+sim/yc/obj_dir/Vyc_tb -off -out cap.bin && python3 sim/yc/check_yc.py cap.bin   # CRT Adjust off
+sim/yc/obj_dir/Vyc_tb -out cap.bin && python3 sim/yc/check_yc.py cap.bin        # CRT Adjust on
+sim/yc/obj_dir/Vyc_tb -hpos -20 -warm 22 -frames 25 -out cap.bin && python3 sim/yc/check_yc.py --free cap.bin
+```
+
+It checks: 63.25 us lines, 54.7 Hz frames, three VSync lines; a colour burst
+on every line, 9 cycles long, inside the window and clear of the picture, at
+the same phase on every line; chroma at rest and Y at 0 outside the picture;
+the picture 50 us wide, 10.75 us after the start of HSync (broadcast
+placement); every bar's chroma phase against the burst (within 0.6 degrees of
+NTSC), its amplitude in proportion to its saturation and its luma; composite
+sync following HSync. Both with CRT Adjust off and on, all of it passes.
+`--free` turns the line, frame and picture geometry into information for the
+CRT Adjust settings that move or resize the picture (H-Size, H-Position,
+V-Size, V-Shift): the burst, chroma and colour checks still pass
+for every setting where the picture stays clear of the burst. The picture's
+left edge enters the burst window when H-Position moves it left by about 20
+steps (2.5 us): the first dots then lose their chroma, as they would on any
+NTSC picture that starts inside the back porch.
+
+Main_MiSTer chooses the subcarrier from the frame rate: PAL (4.43 MHz) below
+55 Hz, NTSC (3.58 MHz) from 55 Hz up. The board's own 54.7 Hz is PAL to it, and
+an NTSC-only set then shows black and white; Video Timing 57 Hz is NTSC. This
+testbench drives the encoder as for NTSC at the native timing; `vmode/` covers
+the core's part in getting Main to measure again when Video Timing changes.
+
+`-ppm n` (the subcarrier n parts per million off) and `-cstart` / `-cend` (the burst window; give
+`check_yc.py` the same) make faults for the checks to catch: at 500 ppm the burst-phase and colour
+checks fail, a window that runs into the picture fails the burst-length and clearance checks.
+
+What it is not: Main_MiSTer's own numbers (the real phase increment comes from
+the measured video clock, or a `yc.txt` line; the real burst window is its
+choice, and the test only needs it to fall between the end of HSync and the
+picture), the OSD and scanline stages between the core and the encoder (pass
+through here), and a television's colour lock: it shows the encoder's output
+for this core's raster is right, not how a set takes it. Verilator cannot read
+`sys/gamma_corr.sv` (blocking and non-blocking assignments to one variable),
+so `gamma_stub.sv` stands in with the gamma curve off, and `mkmixer.py` makes
+a copy of `sys/video_mixer.sv` with the picture wires declared where Verilator
+finds them (Quartus builds the original as it stands); nothing in `sys/` is changed.
+
+## `vmode/` - the frame-rate monitor for Y/C
+
+`rtl/video/yc_vmode.sv` toggles the framework's `new_vmode` when the frame
+length of the video output goes from one side of 55 Hz to the other (1,745,455
+clocks of 96 MHz or more is PAL to MiSTer's Main program, shorter NTSC), so
+that the framework counts the clocks of a frame again, and Main reads it again,
+after a Video Timing change that came after the first count (see the file's
+header: a count of a 54.7 Hz frame with a 57 Hz frame time gives a subcarrier
+4.15 % low, and a black and white picture).
+`tb_vmode.cpp` drives it with frames of 54.7, 55.1 and 57.1 Hz, and of
+1,745,454 and 1,745,455 clocks, with VSync active high and active low, and
+counts the toggles: one at every crossing, none otherwise, none in the first
+frames.
+
+```
+make -C sim/vmode && sim/vmode/obj_dir/Vyc_vmode
+```
+
+## `movelist/` - the Move List and Secret Code List windows
 
 `tb_movelist.cpp` runs `rtl/wunit_movelist.sv` on its own with the Wolf
 Unit raster (as `crt/`, the board's outputs changing with each dot) and a
@@ -180,6 +395,60 @@ window off, where the picture must come out unchanged.
 make -C sim/movelist
 python3 sim/movelist/check.py              # every page
 sim/movelist/obj_dir/Vwunit_movelist 12 umk3.ppm -logo 2
+```
+
+## `kodes/` - the Kombat Kode player
+
+`tb_kodes.cpp` runs `rtl/wunit_kodes.sv` on its own, with the bench in the
+top level's place: it picks kodes, writes the game's state variable (9 the
+VS screen, 13h the Ultimate Kombat Kode screen) and gives a frame pulse every
+16 clocks. Directed checks: a VS kode is entered on the VS screen and the OSD
+says "set" then "entered"; Clear Kombat Kode (Build 68) with a kode waiting
+(nothing is entered on the screen that follows), while one is being entered
+(the buttons go at once and the rest is not entered), with nothing to clear
+and after the kode was entered (the OSD says no kode was waiting), for an
+Ultimate Kombat Kode and a UMK3 Plus VS kode, twice in a row, with a pick on
+the same clock (the Clear wins), and a pick after a Clear that is entered
+normally. The checks fail against each of eight deliberate breakages of the
+Clear branch (no branch, buttons kept, `run` or `armed` kept, the wrong
+message, no message, the pick winning).
+
+```
+make && ./obj_dir/Vwunit_kodes      # prints PASS or the failed checks
+```
+
+`board/`'s `-kode-clear F` puts the same Clear into a run of the whole board.
+
+`tb_kodesel.cpp` runs `rtl/wunit_kodesel.sv`, which turns the OSD's trigger
+bits into the player's kode numbers (Build 71: UMK3 Plus's 16 VS kodes are one
+button each, on bits 15, 109-112, 119-126, 93, 17 and 73, which count on a Plus
+set only). Directed checks: every stock kode's bit gives its number on a Plus
+set and on any other (status 73 is MK3's Smoke kode, 50, off Plus, and VS kode
+66 on it); each VS bit gives 51-66 on Plus and nothing elsewhere (the DIP
+options 119-126, the Scorpion fix 17); a trigger picks once (not while it stays
+set, not on the falling edge, again on the next rise); two bits on one clock give
+the lower kode; a bit left set when `plus` rises counts once (the top level
+holds the player in reset while a set loads). The checks fail against each of
+six deliberate breakages (the Smoke or VS bits not gated by `plus`, two bits
+swapped, the order of a group, the wrong winner, level instead of edge).
+
+```
+make sel && ./obj_dir_sel/Vwunit_kodesel      # prints PASS or the failed checks
+```
+
+## `mlnav/` - the Move List's fighter and the Secret Code List's page stepping
+
+`tb_mlnav.cpp` runs `rtl/wunit_mlnav.sv` on its own (a tick of 8 clocks, the
+first repeat 5 ticks after the press, then every 2: the Makefile's
+parameters): presses and the order of the fighters, the wrap at both ends
+(23 and 15 fighters, and the Secret Code List's 2 and 5 pages), left and right together, swapping direction while
+held, the window down (the fighter or page is kept), a window that comes up on a held
+direction, a shorter list (another game), the steps over a long hold, then 2
+million clocks of random presses against a second model of the rules.
+
+```
+make -C sim/mlnav
+sim/mlnav/obj_dir/Vwunit_mlnav             # PASS or FAIL
 ```
 
 ## `sdram/` - the SDRAM controller's command timing
