@@ -1,5 +1,5 @@
 // ============================================================================
-//  tb_movelist.cpp - the Move List / Secret Codes window
+//  tb_movelist.cpp - the Move List / Secret Code List window
 //  (rtl/wunit_movelist.sv) on its own
 //
 //  Feeds the window the Wolf Unit raster (MAME's set_raw(8000000, 506, 101,
