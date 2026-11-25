@@ -46,8 +46,8 @@
 //      the numbers stop making sense (a game reprogramming its raster), the
 //      board's own sync passes through and `centred` is low.
 //
-//  `pic_dots` = a1 - a0, the picture width in dots (0 until measured), is
-//  what CRT Auto-Width uses.
+//  `pic_dots` = a1 - a0, the picture width in dots (0 until measured), is a
+//  status output for debugging; the core leaves it unconnected.
 //
 //  Video Timing (57 Hz): the board shortens its frame by dropping blank
 //  lines (tms34010.sv), 289 -> 277 lines, so VSync, which sits 11 lines
