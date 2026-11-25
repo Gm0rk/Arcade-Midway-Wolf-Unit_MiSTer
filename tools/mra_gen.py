@@ -8,7 +8,9 @@
 #    mra/_alternatives/_<Game>/<...>.mra           clones
 #  NBA Maximum Hangtime is a clone of NBA Hangtime in MAME but a game of its
 #  own, so its parent set (nbamht) gets a top-level MRA too.
-#  HBMAME hacks (HACKS below: UMK3 TAG, UMK3 Plus) are not in MAME's driver;
+#  In the Test copy of the core (project Arcade-Midway-Wolf-Unit_test) the MRAs
+#  are written in Test form, with the Test core's names (tools/test_mras.py).
+#  HBMAME hacks (HACKS below: UMK3 Plus; UMK3 TAG is parked) are not in MAME's driver;
 #  their MRAs go under _alternatives too and read their zips from
 #  games/hbmame.
 #
@@ -34,7 +36,27 @@
 #  2 bytes little endian; 0: none), then (MK3, UMK3) the core's finishing
 #  move table for the set (tools/finishing_moves.py: 0 none, 1 UMK3 / MK3
 #  2.x, 2 MK3 1.x) or (NBA Hangtime, Maximum Hangtime) the set's secret
-#  player variant (tools/hangtime_secrets.py: 0 none, 1-4), and a 0.
+#  player variant (tools/hangtime_secrets.py: 0 none, 1-4), and a 0 or (MK3,
+#  UMK3) the direct finisher sites from byte 15 on: flags (bit 3: UMK3 Plus,
+#  set in the Plus hack's MRA only: the Move List shows its own pages, the
+#  Ultimate Kombat Kodes are its own three and there is no Cheats item; bit 4:
+#  the set has no <cheats> (Plus, WWF proto 2.01), so the OSD leaves the Cheats
+#  item out of its Extras page; on the games that are not MK3 / UMK3 the byte
+#  carries only that bit), the main RAM word
+#  of the CPU opponent's level (2 bytes little endian, bytes 16-17; 0: none;
+#  tools/ai_level.py, OSD Fixed AI Difficulty), then (MK3, UMK3, Open Ice) bytes 18-27:
+#  two units of 5 bytes for the attract sound's lowering (the index in the
+#  program ROM of the word the OSD option changes, 3 bytes little endian,
+#  then the word it becomes, 2 bytes; tools/attract_sound.py, OSD Sound
+#  Settings; zeros: none), 4 zeros, 256 sites of 4 bytes
+#  (tools/finishing_moves.py setup(), rtl/wunit_finish.sv), 1056 bytes in all
+#  (28 with a level word and the attract units and no sites). Open Ice, WWF
+#  WrestleMania, NBA Hangtime and Maximum Hangtime have no finisher sites, so
+#  their bytes 28-39 are the Fixed AI Difficulty's: four sites of 3 bytes, the
+#  index in the program ROM of the first word of a CALLA of the game's
+#  adjustment reader that reads the difficulty (low byte first; zeros: none;
+#  tools/ai_level.py sites(); the board shows MOVI level,A0 / NOP for it
+#  while the OSD option is on, rtl/wunit_cheat.sv), 40 bytes in all.
 #  DIP switches: none. The core has every game's switches in its own OSD
 #  page (with Service Credit and Tilt), MAME's defaults first; a family
 #  left out of OSD_DIPS would get MAME's as <switches>.
@@ -71,10 +93,14 @@ import zlib
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ai_level  # noqa: E402
+import attract_sound  # noqa: E402
 import cut_content  # noqa: E402
 import finishing_moves  # noqa: E402
 import hangtime_secrets  # noqa: E402
 import kombat_kodes  # noqa: E402
+import test_mras  # noqa: E402   (the copy's MRA form: Test's or Production's)
+import wolf_cheats  # noqa: E402
 
 # ----------------------------------------------------------------------------
 # Core configuration
@@ -330,37 +356,53 @@ def parse_games(src):
 # Their zips live in games/hbmame, not games/mame. An MRA names a zip under
 # games/mame unless the name starts with a slash (support/arcade/
 # mra_loader.cpp: "%s%s/%s" with a leading slash, "%s/mame/%s/%s" without),
-# so these MRAs say zip="/hbmame/<zip>". A hack's zip holds the whole set (no
-# parent to fall back to); TAG's is called umk3.zip like the MAME set it is
-# made from, and the leading slash is what keeps the two apart.
+# so these MRAs say zip="/hbmame/<zip>".
+#
+# UMK3 Plus comes from HBMAME's merged umk3.zip: the parent's files in the
+# root and each clone's own files in a folder named for the clone
+# (umk3plus20220307/, umk3plus20190921/), so one zip holds the whole set.
+# Main_MiSTer looks a part up by its CRC in the whole zip first and by its
+# name only when no entry has that CRC (file_io.cpp, FileOpenZip), so a folder
+# in an entry's name does not matter, and a zip that has the part's name with
+# another CRC is used all the same.
+# UMK3 TAG is parked (Build 63: "We won't include this until another time"):
+# it is not in the merged zip (its two program ROMs are in no folder of it), so
+# it had a zip of its own, umk3tag.zip, with TAG's U54 and U63, and the MRA
+# had to say so (a TAG MRA reading the merged umk3.zip would have run as rev
+# 1.2). Its entry is kept below, commented out, for the day it comes back.
 # ----------------------------------------------------------------------------
 
 HBMAME_DIR = "/hbmame/"
 
 
 class Hack:
-    def __init__(self, name, parent, title, zipname, swaps, extra_video=()):
+    def __init__(self, name, parent, title, zipname, swaps, extra_video=(), plus=False):
         self.name, self.parent, self.title, self.zipname = name, parent, title, zipname
+        self.plus = plus                  # UMK3 Plus: its Move List pages, Kombat Kodes, no Cheats item (config byte 15 bit 3)
         self.swaps = swaps                # {parent file's crc: (name, crc)}
         self.extra_video = extra_video    # [(name, crc, region offset)] 512 KB chips
 
 
 HACKS = [
-    # UMK3 TAG: the two program ROMs are different, nothing else
-    Hack("umk3tag", "umk3", "Ultimate Mortal Kombat 3 (TAG, hack)", "umk3.zip",
-         {"712b4db6": ("l1.2_mortal_kombat_3_u54_ultimate.u54", "1f651edf"),
-          "6d301faf": ("l1.2_mortal_kombat_3_u63_ultimate.u63", "b66b2471")}),
+    # UMK3 TAG (parked, Build 63): the two program ROMs are different,
+    # nothing else
+    # Hack("umk3tag", "umk3", "Ultimate Mortal Kombat 3 (TAG, hack)", "umk3tag.zip",
+    #      {"712b4db6": ("l1.2_mortal_kombat_3_u54_ultimate.u54", "1f651edf"),
+    #       "6d301faf": ("l1.2_mortal_kombat_3_u63_ultimate.u63", "b66b2471")}),
     # UMK3 Plus (Beta II): other program ROMs and DCS boot ROM, and four
     # 512 KB graphics chips in the sockets UMK3 leaves empty (U117..U114,
-    # the fifth 4 MB group of the video region, as MK3's)
-    Hack("umk3p", "umk3", "Ultimate Mortal Kombat 3 (Plus Beta II, hack)", "umk3p.zip",
-         {"712b4db6": ("u54_umk3plus.u54", "54a5359f"),
-          "6d301faf": ("u63_umk3plus.u63", "fb83320d"),
-          "3838cfe5": ("l2.0_mortal_kombat_3_u2_umk3plus.u2", "2c7f4a1d")},
-         [("umk3p-u117.bin", "52ee547e", 0x1000000),
-          ("umk3p-u116.bin", "f6df5c98", 0x1000001),
-          ("umk3p-u115.bin", "e003a51b", 0x1000002),
-          ("umk3p-u114.bin", "b8504598", 0x1000003)]),
+    # the fifth 4 MB group of the video region, as MK3's). In the merged set
+    # the umk3plus20220307 folder has the program ROMs and U2, and the four
+    # graphics chips (the same files this set has always run with, by CRC) are
+    # in umk3plus20190921, the folder of the earlier Plus
+    Hack("umk3p", "umk3", "Ultimate Mortal Kombat 3 (Plus Beta II, hack)", "umk3.zip",
+         {"712b4db6": ("umk3plus20220307/umk3plus20220307.u54", "54a5359f"),
+          "6d301faf": ("umk3plus20220307/umk3plus20220307.u63", "fb83320d"),
+          "3838cfe5": ("umk3plus20220307/umk3plus20220307.u2", "2c7f4a1d")},
+         [("umk3plus20190921/umk3plus.u117", "52ee547e", 0x1000000),
+          ("umk3plus20190921/umk3plus.u116", "f6df5c98", 0x1000001),
+          ("umk3plus20190921/umk3plus.u115", "e003a51b", 0x1000002),
+          ("umk3plus20190921/umk3plus.u114", "b8504598", 0x1000003)], plus=True),
 ]
 
 
@@ -612,26 +654,40 @@ def add_cut_content(entries, slotmap, family, files):
     return base
 
 
-def kode_state(entries, family, files):
+def kode_state(entries, family, files, plus=False):
     """Config bytes 12-13: the state variable the Kombat Kode player
-    watches (0: the set has no kodes). Needs the ROM files."""
+    watches (0: the set has no kodes). Needs the ROM files. plus: UMK3 Plus,
+    whose Ultimate Kombat Kodes are its own."""
     img, _ = assemble(entries, files)
     if img is None:
         return 0
-    return kombat_kodes.config(family, bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]))
+    return kombat_kodes.config(family, bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]), plus)
 
 
-def finish_table(entries, family, files):
-    """Config byte 14: the core's finishing move table for the set (MK3,
-    UMK3) or its secret player variant (the Hangtimes); 0: none. Needs the
-    ROM files."""
+def level_word(entries, family, files):
+    """Config bytes 16-17: the main RAM word of the CPU opponent's level (MK3,
+    UMK3; 0: none or not found). Needs the ROM files."""
+    if family not in finishing_moves.NCHAR:
+        return 0
     img, _ = assemble(entries, files)
     if img is None:
         return 0
+    return ai_level.config(bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]))
+
+
+def finish_table(entries, family, files, gate=True):
+    """(config byte 14, config bytes 15 on): the core's finishing move table
+    for the set (MK3, UMK3) or its secret player variant (the Hangtimes), 0:
+    none, and the direct finisher sites (MK3, UMK3; b"" without), with the
+    distance gate (gate: the set's windows hold: measured in MAME, or UMK3 Plus's from its code).
+    Needs the ROM files."""
+    img, _ = assemble(entries, files)
+    if img is None:
+        return 0, b""
     prog = bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE])
     if family == "nbahangt":
-        return hangtime_secrets.config(family, prog)
-    return finishing_moves.config(family, prog)
+        return hangtime_secrets.config(family, prog), b""
+    return finishing_moves.setup(family, prog, gate)
 
 
 def assemble(entries, files):
@@ -808,7 +864,7 @@ OSD_DIPS = ("mk3", "umk3", "wwfmania", "openice", "nbahangt", "rmpgwt")
 
 
 def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt=0, kst=0, fin=0,
-              hack=False):
+              hack=False, fdb=b"", lvl=0, prog=None, plus=False):
     names, pad, players = LAYOUTS[family if family != "umk3" else "mk3"]
     lines = ["<misterromdescription>"]
     lines.append(f"\t<name>{xml_escape(game.title)}</name>")
@@ -839,8 +895,25 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
         lines.append(f"0x{alt:07X} program ROM again with the cut-content patches (OSD)")
     lines.append("\t</romstruct>")
     cfg = [GAME_IDS[family]] + slotmap + [0xFF, (alt >> 13) & 0xFF, alt >> 21, kst & 0xFF, kst >> 8]
-    if family in finishing_moves.NCHAR or family == "nbahangt":
-        cfg += [fin, 0]
+    att = attract_sound.config(prog) if prog and family in attract_sound.FAMILIES else b""
+    sit = ai_level.site_config(prog) if prog and family in ai_level.SITE_FAMILIES else b""
+    cheat_lines = wolf_cheats.mra_lines(game.name, prog)
+    if family in finishing_moves.NCHAR or family == "nbahangt" or any(att) or any(sit) or not cheat_lines:
+        tail = list(fdb) if fdb else [0]
+        if plus:
+            tail[0] |= finishing_moves.FLAG_PLUS
+        if not cheat_lines:
+            tail[0] |= finishing_moves.FLAG_NOCHEAT
+        if lvl:
+            tail += [0] * (3 - len(tail))
+            tail[1], tail[2] = lvl & 0xFF, lvl >> 8
+        if any(att):
+            tail += [0] * (13 - len(tail))
+            tail[3:13] = list(att)
+        if any(sit):
+            tail += [0] * (13 - len(tail))
+            tail += list(sit)
+        cfg += [fin] + tail
     lines.append('\t<rom index="1">')
     lines.append("\t\t<part>" + " ".join(f"{b:02X}" for b in cfg) + "</part>")
     lines.append("\t</rom>")
@@ -852,15 +925,45 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
         lines += entry_xml(e)
     lines.append("\t</rom>")
     lines.append(f'\t<nvram index="2" size="{NVRAM_SIZE}"/>')
+    # the Cheats menu's entries (tools/wolf_cheats.py; sets with no table get none)
+    lines += cheat_lines
     lines.append("</misterromdescription>")
+    text = "\n".join(lines) + "\n"
+    if test_mras.this_copy_is_test():
+        # the Test copy's MRAs have the Test core's names (tools/test_mras.py)
+        text = test_mras.to_test(text.encode("utf-8")).decode("utf-8")
+        path = test_mras.file_to_test(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", newline="\r\n") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(text)
 
 
 def md5_of(entries, files):
     _, md5 = assemble(entries, files)
     return md5
+
+
+def check_zip(entries, zpath):
+    """Errors for an MRA whose parts Main_MiSTer takes from one zip: it looks
+    a part up by its CRC in the whole zip and by its name only when no entry
+    has that CRC (file_io.cpp FileOpenZip), and does not compare the CRC of an
+    entry it finds by name. So every part's CRC has to be in the zip, and its
+    name has to be an entry with that CRC (a wrong zip with the right names
+    would otherwise load another set's files without a word)."""
+    if not os.path.isfile(zpath):
+        return [f"zip {zpath} not found"]
+    with zipfile.ZipFile(zpath) as z:
+        crcs = {"%08x" % i.CRC for i in z.infolist() if not i.is_dir()}
+        names = {i.filename: "%08x" % i.CRC for i in z.infolist() if not i.is_dir()}
+    errs = []
+    for e in entries:
+        loads = [e[1]] if e[0] == "file" else [ld for ld, _ in e[2]] if e[0] == "interleave" else []
+        for ld in loads:
+            if ld.crc not in crcs:
+                errs.append(f"{ld.name} (crc {ld.crc}) is not in {os.path.basename(zpath)}")
+            elif names.get(ld.name) != ld.crc:
+                errs.append(f"{ld.name} is not an entry of {os.path.basename(zpath)} with crc {ld.crc}")
+    return errs
 
 
 # ----------------------------------------------------------------------------
@@ -907,9 +1010,10 @@ def main():
         rs = romsets[g.name]
         entries, slotmap = rom_layout(rs)
         alt = add_cut_content(entries, slotmap, family, md5files)
-        kst = kode_state(entries, family, md5files)
-        fin = finish_table(entries, family, md5files)
-        md5 = md5_of(entries, md5files)
+        kst = kode_state(entries, family, md5files, plus=bool(hack_of(g.name) and hack_of(g.name).plus))
+        fin, fdb = finish_table(entries, family, md5files, gate=not hack_of(g.name) or hack_of(g.name).plus)   # UMK3 Plus too (Build 72: its windows are UMK3's, see finishing_moves.py PLUS_CLOSE)
+        lvl = level_word(entries, family, md5files)
+        img0, md5 = assemble(entries, md5files)
         if md5 is None:
             print(f"{g.name}: ROM files missing, skipped")
             failures += 1
@@ -932,7 +1036,8 @@ def main():
             path = os.path.join(args.out, "_alternatives", folder_name(head.title),
                                 file_name(g.title) + ".mra")
         write_mra(path, g, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt, kst, fin,
-                  hack=bool(hack))
+                  hack=bool(hack), fdb=fdb, lvl=lvl, prog=bytes(img0[PROG_BASE:PROG_BASE + PROG_SIZE]),
+                  plus=bool(hack and hack.plus))
 
         status = "written"
         if files:
@@ -941,6 +1046,8 @@ def main():
             errs = check_image(g.name, img, slotmap, regions, alt, entries)
             if md5chk != md5:
                 errs.append("md5 differs")
+            if hack:
+                errs += check_zip(entries, os.path.join(args.hbmame, hack.zipname))
             if args.regions:
                 dumps = load_region_dumps(args.regions, g.name)
                 if dumps is None:
@@ -956,7 +1063,11 @@ def main():
               + "".join("-" if x == 0xFF else str(x) for x in slotmap)
               + (f" cut {alt:#x}" if alt else "")
               + (f" kodes {kst:#x}" if kst else "")
+              + (f" level {lvl:#x}" if lvl else "")
               + ((f" secrets {fin}" if family == "nbahangt" else f" finish {fin}") if fin else "")
+              + (f" direct {sum(1 for i in range(256) if fdb[17 + 4 * i + 3] & 0x80)}"
+                 + (" only" if fdb[0] & finishing_moves.FLAG_ONLY else "")
+                 + (" gate" if fdb[0] & finishing_moves.FLAG_GATE else "") if fdb else "")
               + f" {md5} {status}  {os.path.relpath(path, args.out)}")
     sys.exit(1 if failures else 0)
 
