@@ -13,27 +13,34 @@ it where the game keeps its state and which finishing moves the set has.
 - [Extra content](#extra-content)
 - [OSD](#osd)
 - [Controls](#controls)
+- [Cheats](#cheats)
 - [EJB Menu](#ejb-menu)
 - [Kombat Kodes](#kombat-kodes)
 - [Ultimate Kombat Kode](#ultimate-kombat-kode)
 - [Move List](#move-list)
-- [Finishing Moves](#finishing-moves)
+- [Auto Finishing Moves](#auto-finishing-moves)
+- [Fixed AI Difficulty](#fixed-ai-difficulty)
+- [Sound Options](#sound-options)
 
 <!-- extra-content: this section is copied from Extra-Content.md by tools/extra_content.py -->
 
 ## Extra content
 
 In every revision (2.1, 2.0, 1.0, p4.0): the EJB Menu, 20 Kombat Kodes (19
-plus the Ultimate Kombat Kode), a Move List for 15 fighters and the
-Finishing Moves.
+plus the Ultimate Kombat Kode), a Move List for 15 fighters, the
+Auto Finishing Moves, Fixed AI Difficulty, Sound Options and Cheats (15 on rev 2.1,
+8 on the older revisions).
 
 | Extra | What it does | Where in the OSD |
 |---|---|---|
-| Open EJB Menu (Attract Mode) | Enters the developers' test menu code for you in attract mode: extra audits, the full credits (an unfinished "Hello" screen on 1.0 and p4.0), Character Endings, the "Penacho/Miller" Galaga-style game and SMOKE / UN-SMOKE | Secret Menu |
-| Kombat Kodes | 19 kodes entered on the VS screen: 12 Fight, 4 Round 1 Winner Battles (Motaro, Shao Kahn, Noob Saibot, Smoke) and 3 Messages. Pick one in a two-player game and the core presses the buttons at the next VS screen | Kombat Kodes |
-| Ultimate Kombat Kode | Smoke (10902-22234), entered on the game-over screen; Smoke becomes playable and the game keeps it in its CMOS | Kombat Kodes page |
-| Move List | Each fighter's special moves with Shang Tsung's morphs, and their finishing moves with input and distance, over the MK3 logo; the game waits while it is up. Shows the revision's own moves (2.x or 1.x) | Move List |
-| Finishing Moves | Pick the fighter; at FINISH HIM the core enters the move on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality, Animality, Friendship, Babality and the Mercy (entered for whoever won; Cyrax has none on MK3 1.x) | Finishing Moves |
+| Open EJB Menu (Attract Mode) | Enters the developers' test menu code for you in attract mode: extra audits, the full credits (an unfinished "Hello" screen on 1.0 and p4.0), Character Endings, the "Penacho/Miller" Galaga-style game and SMOKE / UN-SMOKE | Extras |
+| Kombat Kodes | 19 kodes entered on the VS screen: 12 Fight, 4 Round 1 Winner Battles (Motaro, Shao Kahn, Noob Saibot, Smoke) and 3 Messages, all on the Fight and Messages page. Pick one in a two-player game and the core presses the buttons at the next VS screen. Clear Kombat Kode, on the Kombat Kodes page, drops a kode that is still waiting | Extras, Kombat Kodes |
+| Ultimate Kombat Kode | Smoke (10902-22234), entered on the game-over screen; Smoke becomes playable and the game keeps it in its CMOS | Extras, Kombat Kodes |
+| Move List | Each fighter's special moves with Shang Tsung's morphs, and their finishing moves with the input and the distance to stand at, over the MK3 logo; the game waits while it is up, and left and right choose the fighter. Shows the revision's own moves (2.x or 1.x) | Extras |
+| Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the winner stands at the move's distance, the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality, Friendship, Babality, the Mercy (entered for whoever won; Cyrax has none on MK3 1.x) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
+| Fixed AI Difficulty | Holds the CPU opponent at one of the game's ten levels, 0 (easiest) to 9, from the first fight to the last; Off (the default) is the game's own curve, which gets harder as you win. Set it before you press Start | Extras |
+| Sound Options | Attract Sound: Default or Always On. The game turns its attract mode's sound down for good after four trips through its attract screens (about 28 minutes), until a coin goes in; Default is the game's own way (the default), Always On keeps the sound from ever being turned down. Read at reset (the page says "Reset to Apply Changes"); needs the Attract Sound DIP (Dip Switches) On | Sound Options |
+| Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Always Play Galaxian, and on rev 2.1 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Smoke on Character Select, Smoke's Flipping Portrait, Bloody Floors and CPU Won't Avoid or Block. Off in the test menus | Extras, Cheats |
 
 The core-wide extras every game gets, and the other games' extras:
 [Extra content](Extra-Content.md).
@@ -45,27 +52,57 @@ The core-wide extras every game gets, and the other games' extras:
 The main page, in order:
 
 - Video Settings
-- Kombat Kodes (below)
-- Move List (below)
-- Finishing Moves (below)
-- DIP Switches: Attract Sound, Bill Validator, Blood, Coinage, Coinage
-  Source, Counters, Service Credit, Test Switch, Tilt, Violence
-- Secret Menu: Open EJB Menu (Attract Mode)
-- Service Mode, Pause when OSD is Open
+- Sound Options: Attract Sound (below)
+- System Options: Dip Switches (Attract Sound, Bill Validator, Blood,
+  Coinage, Coinage Source, Counters, Service Credit, Test Switch, Tilt,
+  Violence), Service Menu
+- Extras: Auto Finishing Moves (below), Cheats (below), Fixed AI
+  Difficulty (below), Kombat Kodes (below), Move List (below), Open EJB
+  Menu (Attract Mode)
+- Pause when OSD is Open
 - Reset, Reset and close OSD
 
-The DIP switches start at MAME's settings (Powerup Test, not on the page,
+The Dip Switches start at MAME's settings (Powerup Test, not on the page,
 stays Off). With Coinage Source at CMOS
 (the default) the game takes its coinage from its own adjustments, not
-from the Coinage switch.
+from the Coinage switch. The Service Menu is the Test Switch: it opens the
+game's operator menu, as the Test button does.
+
+The pages opened from Extras (Auto Finishing Moves, Kombat Kodes)
+go back to the main menu with Back, not to Extras: the OSD has only one
+level of Back.
 
 ## Controls
 
 High Punch, Low Punch, High Kick, Low Kick, Block, Run; two players.
 
+## Cheats
+
+The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on as many as you like. A cheat of kind On works for as long as it is on; a cheat of kind Once acts one time, when you switch it on, and switching it off and on again repeats it. The cheats come from the MAME cheat collection ([credits](../README.md#cheat-credits)). They are off while a test menu is selected (Service Mode, the Test button or the Test Switch DIP) and come back when it is left. The core takes up to 16 cheat units and 4 one-shot writes at once (a cheat is one to 3 units), so with many cheats on at the same time the last ones are ignored.
+
+| Menu name | MAME cheat | Kind | Not in |
+|---|---|---|---|
+| Always Play Galaxian | Always Play Galaxian Before Match | On | - |
+| Animality Needs No Mercy | Animality Doesn't Need Mercy | On | Rev 2.0, rev 1.0 and p4.0 |
+| Bloody Floors | same | On | Rev 2.0, rev 1.0 and p4.0 |
+| CPU Won't Avoid or Block | CPU Players Don't Avoid or Block Your Attacks | On | Rev 2.0, rev 1.0 and p4.0 |
+| Hit Anywhere (P1 + P2) | Hit Anywhere (Both Players) | On | Rev 2.0, rev 1.0 and p4.0 |
+| Infinite Time | same | On | - |
+| No Friend/Babality Limits | No Friendship/Babality Restrictions | On | Rev 2.0, rev 1.0 and p4.0 |
+| P1 Drain all Energy Now! | same | Once | - |
+| P1 Infinite Energy | same | On | - |
+| P1 Infinite Turbo | same | On | - |
+| P2 Drain all Energy Now! | same | Once | - |
+| P2 Infinite Energy | same | On | - |
+| P2 Infinite Turbo | same | On | - |
+| Smoke on Character Select | Enable Smoke On Character Select Screen | On | Rev 2.0, rev 1.0 and p4.0 |
+| Smoke's Flipping Portrait | Always See Smoke's Flipping Portrait | On | Rev 2.0, rev 1.0 and p4.0 |
+
+Rev 2.1 has all 15. Rev 2.0, 1.0 and p4.0 have 8, the ones their own MAME files have (the other seven are not in those files). Seven more MAME cheats (Select Perm Fatality Type, Finish Him/Her After Every Round, Player Takes All Damage, Ultimate Kombat Code Always Correct, Shang Tsung Easy Morph into, Attract Mode Volume Never Decreases and Easily activate the hidden EJB menu) are not offered. Infinite Time, Hit Anywhere, Animality Needs No Mercy, Smoke on Character Select, Smoke's Flipping Portrait, Bloody Floors and CPU Won't Avoid or Block change an instruction of the program ROM; the core changes it only as the CPU fetches it, so the ROM checksums see the ROM unchanged. The others change the value the game reads from its RAM, or, for the Now! cheats, write it once. P1 and P2 Drain all Energy Now! act on the energy that Infinite Energy holds, so switch Infinite Energy off to use them. All 15 switched on at once need more than 16 units, so the last ones are ignored. Every cheat was checked against MAME's own cheat engine and the core's cheat logic was run in a simulator; none has been played on hardware yet.
+
 ## EJB Menu
 
-The developers' test menu, in every revision. OSD Secret Menu, "Open EJB
+The developers' test menu, in every revision. OSD Extras, "Open EJB
 Menu (Attract Mode)" while the game is in attract mode (by hand: P1 Block
 x5, P2 Block x10, P1 Block x3, P2 Block x1, P1 Block x2, P2 Block x2, P1
 Block x3, P2 Block x3). It adds extra audits, the full credits, Character
@@ -77,11 +114,12 @@ screen in place of the credits.
 
 On the VS screen before a two-player fight each player steps three icons
 with Low Punch, Block and Low Kick; the six digits (player 1's three, then
-player 2's) switch something on for the fight. The OSD page "Kombat Kodes"
-enters them for you, sorted into Fight, Round 1 Winner Battles and
-Messages (Back from a category returns to the main menu); the Ultimate
-Kombat Kode is on the page itself, under the categories. MK3 has no
-Kombat Zone (stage) kodes; UMK3 added them.
+player 2's) switch something on for the fight. The OSD page "Kombat Kodes" (under
+Extras) enters them for you: its "Fight and Messages" page has the Fight kodes, the
+Round 1 Winner Battles and the Messages, each under its heading, and the
+Kombat Kodes page itself lists the Ultimate Kombat Kode under its heading
+(Back from either returns to the main menu). MK3 has no Kombat Zone (stage)
+kodes; UMK3 added them.
 
 Pick a kode at any time in a two-player game; a message says it is
 waiting, and at the next VS screen the core presses the buttons as the two
@@ -89,6 +127,13 @@ players would. The game then shows the kode's message under the fighters.
 A kode picked when the VS screen is nearly over waits for the next one.
 With "Pause when OSD is Open" on (the default), the game waits while you
 choose, so you can also open the OSD once the VS screen is up.
+
+"Clear Kombat Kode" at the bottom of the Kombat Kodes page drops a kode that
+is still waiting for its screen, or is being entered (the buttons are let go
+at once): the message says "Kombat Kode cleared", or "No Kombat Kode was
+waiting" when there was none. A kode the game has already taken stays taken:
+a VS screen kode is on for that fight, and the Ultimate Kombat Kode is in the
+game's CMOS.
 
 Every kode on the page comes from the game's own kode table, the same in
 all revisions. Kodes listed for the home versions (239-494, 978-243,
@@ -113,9 +158,9 @@ all revisions. Kodes listed for the home versions (239-494, 978-243,
 
 At game over, while Smoke is still locked, the game asks for the Ultimate
 Kombat Kode: ten icons, each player stepping five with High Punch, Low
-Punch, Block, Low Kick and High Kick. Pick it on the Kombat Kodes page
-before the game ends and the core enters it on that screen; Smoke becomes
-playable and the game keeps that in its CMOS (use OSD "Save Settings" to
+Punch, Block, Low Kick and High Kick. Pick it under Ultimate Kombat Kodes
+on the Kombat Kodes page before the game ends and the core enters it on that
+screen; Smoke becomes playable and the game keeps that in its CMOS (use OSD "Save Settings" to
 keep it on the SD card). Once Smoke is unlocked the game stops asking, and
 a kode picked then just waits.
 
@@ -128,20 +173,22 @@ does a factory reset before revision 2.1).
 
 ## Move List
 
-OSD "Move List": pick a fighter (the option steps through them in
-alphabetical order). The core shows that fighter's moves over the MK3
-logo, and the game waits while the window is up; set the option back to
-Off to play on. Stepping to the next fighter with the window up shows
-that fighter's moves. The window lists:
+OSD "Move List": Off or On. On, the core shows a fighter's moves over the
+MK3 logo, and the game waits while the window is up. Left and right on
+either player's controller step through the fighters in alphabetical
+order (hold the direction to keep stepping; after the last fighter it
+comes round to the first). Open the OSD and set the option back to Off to
+play on. The window lists:
 
 - Special moves (with Shang Tsung's morphs), from MAME's command list
-- Finishing moves: name, input and how far to stand (see Distances
-  below), the Mercy last
+- Finishing moves, by type (Fatalities, Stage Fatality, Friendship,
+  Babality, Mercy, then Animality), each with its input (what to press,
+  in the notation below) and how far to stand (see Distances below)
 
 The moves are the set's: revision 2.x or revision 1.x (1.0, p4.0), as
 the MRA's finishing moves table says.
 
-How the inputs read (the window and the OSD lines alike):
+How the inputs read:
 
 | Notation | Meaning |
 |---|---|
@@ -149,29 +196,36 @@ How the inputs read (the window and the OSD lines alike):
 | HP LP HK LK BL RN | High / Low Punch, High / Low Kick, Block, Run |
 | `D F HP` | one after the other |
 | `A+B` | together: `D+RN` is Run with Down held |
-| `(X) ...` | hold X through what follows, let go at the end: `(LP) F D D F` is hold Low Punch, F D D F, let go |
-| `(X) ..., Y` | let go of X, then Y; `Y+X` after the comma: X is still held |
+| `(X)` | hold X through the moves after it (finishing moves) |
+| `,` | let go of what `(X)` held (finishing moves) |
 | Hold LK 2s | hold for two seconds, let go |
 | (air) / Air: | also in the air / in the air only |
 | (tap) | tap the button fast |
 | (2P) | in two-player games only |
 
-## Finishing Moves
+## Auto Finishing Moves
 
-OSD page "Finishing Moves" enters finishing moves for you. Pick the
+OSD page "Auto Finishing Moves" (under Extras) enters finishing moves for you. Pick the
 fighter under "Character"; the lines below it list that fighter's moves
-(Fatality 1 and 2, Stage Fatality, Animality, Friendship, Babality: the
-ones it has), each by name and input, and the Mercy (the same input for
-every fighter).
+(Fatality 1 and 2, Stage Fatality, Friendship, Babality and the Mercy,
+then Animality: the ones it has), by type in that order, each by name with
+the distance to stand at on the right (the words under Distances below).
 The game does not name its fatalities; the names here say what each one
-shows. The Move List window has where to stand for each.
+shows. The Move List window lists the same moves with the same
+distances.
 
-At FINISH HIM, stand at the distance the Move List gives, open the OSD and
-pick the move: the core enters it on the winner's controls, player 1 or 2,
-turned to the side the winner faces. With "Pause when OSD is Open" on (the
-default) FINISH HIM waits while you choose. The fighter must be the
-winner's (a message says so if not; the Mercy is entered for whoever won,
-whichever fighter is picked), and the game's own rules still apply:
+Pick the move at any time, during a fight or before one: the core sets it
+(the OSD says "Finishing move set: it plays at the winner's FINISH HIM")
+and plays it itself at the winner's FINISH HIM, on the winner's controls,
+player 1 or 2, turned to the side the winner faces. It starts when the
+winner is the fighter you picked (the Mercy is entered for whoever won,
+whichever fighter is picked) and stands at the distance beside the move,
+so set a move, win the round and walk into place while FINISH HIM runs.
+With "Pause when OSD is Open" on (the default) the game waits while you
+choose. A move stays set until the game takes it or refuses it, or you pick
+"Clear the set move" at the bottom of the page ("Set finishing move
+cleared"); picking another move replaces it. The game's own rules still
+apply:
 
 - Stage Fatality: on the Subway, The Pit 3 or the Bell Tower
 - Friendship and Babality: only if the winner did not press Block in the
@@ -182,8 +236,51 @@ whichever fighter is picked), and the game's own rules still apply:
 - Kabal's Fatality 1 also needs room behind the opponent (not at the edge
   of the screen)
 
-Distances (the Move List's Distance column; between the fighters, the
-screen is 400 pixels wide):
+The core enters a move one of two ways. Where the MRA has the move's entry
+in the game's own move table (every MK3 and UMK3 MRA has them, 69 to 150
+moves a set), the core makes the game accept that entry without its
+joystick sequence: it holds what the move's conditions want held, then
+presses the button that fires it, and the game still checks FINISH HIM, the
+distance and the loser's state. Otherwise it types the sequence. If the
+inputs go in and the game does not start the move, the OSD says "The game
+did not take the move", usually the distance or one of the rules above, and
+the move is cleared: set it again for the next FINISH HIM.
+
+While the move waits, the OSD says why, once in each FINISH HIM:
+
+- "Not this fighter's FINISH HIM: the move waits for a later one": the
+  winner is not the fighter you picked
+- "Mercy is only in round 3: the move waits for a later one": the game takes
+  the Mercy only when the loser has won a round (round 3 of a 1-1 match) and
+  refuses it in a match won 2-0, even typed on the real controls, so the core
+  does not enter it there and the move stays set for the next FINISH HIM. (Not
+  checked in the Plus hack, which keeps entering it.)
+- "Too close: step back" or "Too far: step closer": the winner is not at the
+  move's distance yet. The core starts the move when the winner gets there.
+  This holds for a move with a measured window (every stock set; not the Plus
+  hack, whose game code was not measured): the core's window is the
+  one MAME measured, 9 pixels wider each side, so it never holds a move back
+  that the game would take; at the very edge of a window the game can still
+  refuse one the core let through ("The game did not take the move")
+- "FINISH HIM is over: the move stays set": FINISH HIM ran out while the core
+  was entering the move. If that happens, or the winner drifts out of the
+  move's distance while the move is entered, the core lets go of the controls
+  and stops (a held button cannot be left down) and the move stays set: it
+  starts again when the winner is back in range, or at the next FINISH HIM
+- "The winner has no such move": the winner's game has no such move (the
+  Mercy of Cyrax on MK3 1.0 and p4.0; in the Plus hack, a move its game
+  does not have); the move stays set for a later winner
+
+In the Plus hack the core has no measured windows and cannot tell
+when the winner is at the right distance: it starts at the winner's FINISH
+HIM and, when the game does not take the move, tries again (about twice a
+second) until the game does or FINISH HIM runs out, so stand at the distance
+and it is taken. An MRA without the move's entry in the game's table types
+the sequence instead; with no window to wait for, the core types it once as
+soon as FINISH HIM starts.
+
+Distances (on the OSD lines and in the Move List's Distance column; between
+the fighters, the screen is 400 pixels wide):
 
 | Word | Where the winner stands |
 |---|---|
@@ -202,7 +299,69 @@ Anywhere is any distance.
 The moves come from the game's own move tables. Revisions 2.0 and 2.1
 have the same moves as Ultimate MK3; revision 1.0 and the p4.0 chip set
 have older ones: other fatalities, the same Stage Fatality for everybody,
-a Babality for Kano only, no Friendships (the game has them switched off),
+a Babality for Kano only (the game's tables have one for Jax too, on a held Low Kick, that the core does not enter), no Friendships (the game has them switched off),
 a Mercy that also works from sweep distance, and no Mercy (so no Animality)
 for Cyrax: his page has no Mercy line, and a Mercy picked when he wins
 brings a message instead.
+
+## Fixed AI Difficulty
+
+The game keeps the CPU opponent's difficulty as a **level from 0 (easiest)
+to 9**, and the CPU's behaviour follows it. A 1-player game starts at the
+level the game's own settings give (on the default settings, 0 in
+revisions 2.1 and 2.0 and 3 in revisions 1.0 and p4.0). The game raises the
+level after every match you win (by 1 on those settings) and changes it
+after one you lose, so the CPU gets harder as you go.
+
+**OSD -> Extras -> Fixed AI Difficulty** (Off, then 0 to 9; Off by default) holds the
+level at the one you pick, so the CPU is as hard in the last fight as in the
+first. Off leaves the game's own curve.
+
+- **When to set it:** in the OSD, before you press Start to begin a game.
+  The game sets the level as the game starts and the core stores yours in
+  its place, so the first fight is already at it.
+- **Changed during a game**, it takes effect the next time the game sets the
+  level, which is when the current match ends; until then the CPU stays at
+  the level it had. Set back to Off in a game, the level stays where it is
+  and the game's own curve carries on from there.
+- It is for 1-player games; a 2-player game has no CPU opponent.
+- **Motaro and Shao Kahn do not follow it:** the game's code for them never
+  reads the level, so they play the same at every setting (measured in
+  Ultimate Mortal Kombat 3; the program of every MK3 revision has the same
+  code, but it was not played in MAME). Making them hesitate to follow the
+  setting was tried (Build 75) and taken out again (Build 76): they stop in
+  whatever pose they are in.
+- The option turns itself off while a test menu is selected (the Test
+  button, Service Menu, or the Test Switch DIP set to On), as the menu's RAM
+  test writes patterns over the game's memory.
+- It needs the MRAs of the same release as the core: the MRA tells the core
+  where the game keeps the level.
+
+## Sound Options
+
+OSD page "Sound Options" has one option, **Attract Sound**: Default or
+Always On. The page says "Reset to Apply Changes": the option is read when
+the game is reset (the OSD's Reset or Reset and close OSD), so a change does
+nothing until then.
+
+This is not the Attract Sound DIP of the Dip Switches (On / Off), which
+decides whether the attract mode has any sound: it is On by default, and with
+it Off the game is silent from the start. With the DIP On the game plays its
+sound in attract mode and, after the attract screens have been through their loop four times,
+about 28 minutes, turns the sound down for good and
+keeps it down until a coin goes in. **Default** is the game's own way.
+**Always On** keeps the sound from ever being turned down, however long the
+attract mode runs.
+
+- It does what MAME's cheat "Attract Mode Volume Never Decreases" does (MAME
+  has it for revision 2.1 only): the game counts its trips through the
+  attract screens and the option keeps the count from ever running out. The
+  core changes the one instruction that decides it, as a cheat does: only
+  when the game runs it, so the ROM and its checksums stay as they are.
+- It works in every revision (2.1, 2.0, 1.0, p4.0): the core finds the
+  instruction in each program ROM by its code, and the MRA tells the core
+  where it is. Revision 2.1 was run in MAME with and without the change (the
+  sound is turned down at the 28th minute without it and plays on with it);
+  the other revisions have the same code and were not run.
+- It is off while a test menu is selected (the Test button, Service Menu or
+  the Test Switch DIP set to On), like the cheats.
