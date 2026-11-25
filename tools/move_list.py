@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 # ============================================================================
 #  move_list.py - the pages of the Move List window (MK3, UMK3) and the
-#  Secret Codes window (NBA Hangtime, NBA Maximum Hangtime, 2 On 2 Open Ice
+#  Secret Code List window (NBA Hangtime, NBA Maximum Hangtime, 2 On 2 Open Ice
 #  Challenge)
 #
-#  The OSD's "Move List" option (Off or a fighter) has rtl/wunit_movelist.sv
-#  draw a window over the game's logo (tools/movelist_logo.py) with the
-#  fighter's moves: the special moves (tools/move_list.txt, from MAME's
-#  command.dat), Shang Tsung's morphs, and the finishing moves with their
-#  names, inputs and where to stand (tools/finishing_moves.py: the programs
-#  the core enters, in the same notation as the OSD lines, and the
-#  distances it measured).
+#  The OSD's "Move List" option (Off or On) has rtl/wunit_movelist.sv draw a
+#  window over the game's logo (tools/movelist_logo.py) with a fighter's
+#  moves: the special moves (tools/move_list.txt, from MAME's command.dat),
+#  Shang Tsung's morphs, and the finishing moves by type
+#  (finishing_moves.TYPE_ORDER), each with its input (the sequence the player
+#  enters, finishing_moves.notation() of the core's program for the move) and
+#  where to stand (tools/finishing_moves.py: the distances it measured). The
+#  controllers' left and right step through the fighters (rtl/wunit_mlnav.sv).
 #
 #  One page per fighter and game: UMK3 (pages 0-22), MK3 rev 2.x (23-37),
 #  MK3 rev 1.x / p4.0 (38-52), each in the OSD's order (alphabetical,
-#  finishing_moves.OPT_ORDER), so the option picks page first + n - 1. The
-#  Hangtimes' Secret Codes window (tools/hangtime_secrets.py: the secret
+#  finishing_moves.OPT_ORDER), so fighter n (0-based) is page first + n.
+#  UMK3 Plus has pages of its own, 67-91 (tools/move_list_plus.txt: its 25
+#  fighters, Noob Saibot and Rain too, in alphabetical order; "+" marks a
+#  move Plus added; Brutalities, the Mercy). The
+#  Hangtimes' Secret Code List window (tools/hangtime_secrets.py: the secret
 #  players and match-up codes the program ROMs hold, with who each player
 #  is) has two pages per variant from 53 on (variant v: 51 + 2v the secret
 #  players and match-up codes, 52 + 2v the hidden NBA players) and page 61,
@@ -45,8 +49,15 @@
 #  Usage:
 #    move_list.py --write          write the four ROM images
 #    move_list.py --check          the ROM images against the sources
-#    move_list.py --show [PAGE|all]
+#    move_list.py --show [PAGE|all|LABEL]
 #                                  print pages as text
+#    move_list.py --plus-audit UMK3P.bin
+#                                  Plus's inputs (move_list_plus.txt, taken
+#                                  from the fan page) against the move
+#                                  tables of its program image
+#                                  (wunit_roms.py), fighter by fighter: the
+#                                  moves the game's tables hold for the 23
+#                                  fighters UMK3 has
 #
 #  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 # ============================================================================
@@ -61,13 +72,16 @@ import openice_secrets as oi  # noqa: E402
 
 REPO = fm.REPO
 TXT = os.path.join(REPO, "tools", "move_list.txt")
+PLUS_TXT = os.path.join(REPO, "tools", "move_list_plus.txt")
 OUT = {k: os.path.join(REPO, "rtl", f"wunit_movelist_{k}.hex") for k in ("row", "seg", "text", "font")}
 
 COLS, ROWS = 56, 30
 LEFT, RIGHT = 1, 54                 # the columns text uses
-PAGES = 128                         # row ROM pages (67 used)
-HANGTIME_PAGE = 53                  # the Secret Codes window's first page (Hangtimes)
+PAGES = 128                         # row ROM pages (92 used)
+HANGTIME_PAGE = 53                  # the Secret Code List window's first page (Hangtimes)
 OPENICE_PAGE = 62                   # Open Ice's first
+PLUS_PAGE = 67                      # UMK3 Plus's first (rtl: ml_page; 25 fighters)
+PLUS_LOGO = 2                       # drawn over UMK3's logo
 SEG_SIZE = 4096                     # segment ROM entries
 TEXT_SIZE = 16384                   # text ROM characters
 WHITE, YELLOW, CYAN, GRAY = range(4)
@@ -80,10 +94,10 @@ GAMES = [
 ]
 
 FOOTER = [
-    [("F", YELLOW), (" toward the opponent   ", GRAY), ("A+B", YELLOW), (" at once   ", GRAY),
-     (",", YELLOW), (" let go, go on", GRAY)],
-    [("(X)", YELLOW), (" hold X until the end   ", GRAY), ("(air)", YELLOW),
-     (" also in the air", GRAY)],
+    [("F", YELLOW), (" toward the opponent  ", GRAY), ("A+B", YELLOW), (" at once  ", GRAY),
+     ("(air)", YELLOW), (" also in air", GRAY)],
+    [("(X)", YELLOW), (" hold X through the moves after it   ", GRAY), (",", YELLOW), (" let go of it", GRAY)],
+    [("LEFT / RIGHT", YELLOW), (" another fighter   ", GRAY), ("Move List Off to play", GRAY)],
 ]
 
 # Main_MiSTer charrom.cpp, characters 32-127: 8 bytes each, byte i column i,
@@ -147,20 +161,18 @@ def specials():
 
 
 def finishing(programs, table, c):
-    """[(name, input, stand)] in slot order, the Mercy last"""
+    """[(name, input, stand)] by type, as the OSD page lists them
+    (finishing_moves.TYPE_ORDER: the Fatalities, the Stage Fatality,
+    Friendship, Babality, the Mercy, the Animality; MK3 1.x's Cyrax has no
+    Mercy). The input is the core's own program for the move in the window's
+    notation (finishing_moves.notation: (X) hold X through what follows, a
+    comma let go of it, X+Y press Y with X held)"""
     out = []
-    for s in range(fm.MERCY):
-        if (c, s) in programs[table]:
-            name = fm.move_name(programs, table, c, s)
-            if s == 2:
-                name = "Stage Fatality"
-            if s == 3 and fm.CHARS[c] in fm.ANIMALS:
-                name = "Animality: " + fm.ANIMALS[fm.CHARS[c]]
-            out.append((name, fm.notation(programs[table][(c, s)]), fm.distance(table, c, s)))
-    # the Mercy, where the fighter has one (MK3 1.x's Cyrax has none)
-    if (c, fm.MERCY) in programs[table]:
-        m = programs[table][(c, fm.MERCY)]
-        out.append(("Mercy", fm.notation(m), fm.distance(table, c, fm.MERCY)))
+    for s in fm.order(programs, table, c):
+        name = fm.move_name(programs, table, c, s)
+        if s == 3 and fm.CHARS[c] in fm.ANIMALS:
+            name = "Animality: " + fm.ANIMALS[fm.CHARS[c]]
+        out.append((name, fm.notation(programs[table][(c, s)]), fm.distance(table, c, s)))
     return out
 
 
@@ -226,26 +238,33 @@ def page(game, table, c, programs, sp):
         body.append(row(("MORPHS", CYAN)))
         body += morph_rows(morphs)
     body.append(None)
-    fw = max(len(n) for n, _, _ in fin) + 2
-    iw = max(len(i) for _, i, _ in fin) + 2
-    sw = max(len(s) for _, _, s in fin)
-    if nw + iw + sw <= RIGHT - LEFT + 1:
-        fw = max(fw, nw)               # the inputs under the special moves'
-    if fw + iw + sw > RIGHT - LEFT + 1:
-        raise SystemExit(f"{game} {name}: the finishing moves need {fw + iw + sw} columns")
-    head = "DISTANCE"
-    body.append(row(("FINISHING MOVES", CYAN), (" " * (fw + iw - 15), WHITE), (head, CYAN)))
+    # three columns: the move, its input (yellow, as the special moves'), and
+    # where to stand; two spaces between them, one where the widest page needs it
+    fn = max(15, max(len(n) for n, _, _ in fin))            # 15: the heading
+    si = max(len(i) for _, i, _ in fin)
+    sw = max(8, max(len(s) for _, _, s in fin))             # 8: the heading
+    avail = RIGHT - LEFT + 1
+    gap = 2 if fn + si + sw + 4 <= avail else 1
+    if fn + si + sw + 2 * gap > avail:
+        raise SystemExit(f"{game} {name}: the finishing moves need {fn + si + sw + 2 * gap} columns")
+    nw3, iw3 = fn + gap, si + gap
+    body.append(row(("FINISHING MOVES", CYAN), (" " * (nw3 - 15), WHITE), ("INPUT", CYAN),
+                    (" " * (iw3 - 5), WHITE), ("DISTANCE", CYAN)))
     for n, i, s in fin:
-        body.append(row((n, WHITE), (" " * (fw - len(n)), WHITE), (i, YELLOW), (" " * (iw - len(i)), WHITE),
-                        (s, GRAY)))
+        body.append(row((n, WHITE), (" " * (nw3 - len(n)), WHITE), (i, YELLOW),
+                        (" " * (iw3 - len(i)), WHITE), (s, WHITE)))
     foot = [row(*f) for f in FOOTER]
     rows = body + [None] * (ROWS - len(body) - len(foot)) + foot
     if len(rows) > ROWS:
-        # no room for the blank lines: drop them, then the footer's second line
-        body = [r for r in body if r is not None]
+        # no room: drop the blank lines, the first ones first (the one above
+        # the finishing moves last), then the footer's key lines
+        blanks = [k for k, r in enumerate(body) if r is None]
+        while len(body) + len(foot) > ROWS and blanks:
+            body.pop(blanks.pop(0))
+            blanks = [k - 1 if k > 0 else k for k in blanks]
         rows = body + [None] * (ROWS - len(body) - len(foot)) + foot
         if len(rows) > ROWS:
-            rows = body + [None] * (ROWS - len(body) - 1) + foot[:1]
+            rows = body + [None] * (ROWS - len(body) - 2) + foot[1:]
     if len(rows) > ROWS:
         raise SystemExit(f"{game} {name}: {len(rows)} rows")
     for r in rows:
@@ -382,7 +401,7 @@ OI_WHERE = {
 
 
 def openice_pages():
-    """Open Ice's Secret Codes pages: the secret players (initials, birthday,
+    """Open Ice's Secret Code List pages: the secret players (initials, birthday,
     who; three pages), the codes (Tonight's Game, before the first
     face-off)"""
     players, codes = oi.load()
@@ -421,6 +440,166 @@ def openice_pages():
     return out
 
 
+# ----------------------------------------------------------------------------
+# UMK3 Plus: its own list (tools/move_list_plus.txt)
+# ----------------------------------------------------------------------------
+
+PLUS_TITLE = "Ultimate Mortal Kombat 3 Plus"
+# the Mercy is the same for every fighter (the page's input and distance; the
+# game's own table for it is (RN) D D, and a third D does no harm)
+PLUS_MERCY = ("Mercy", "(RN) D D D", "Outside sweep")
+PLUS_KIND = {"ST": "Stage Fatality", "FR": "Friendship", "BA": "Babality"}
+PLUS_ORDER = ["F1", "F2", "F3", "F4", "F5", "ST", "FR", "BA", "MERCY", "AN"]
+SHORT_WHERE = {"Half screen": "Half", "Full screen": "Full", "Outside sweep": "Outside", "Half or full": "Half/full"}
+PLUS_NOTE_BR = [("End holding ", GRAY), ("D+HP", YELLOW), (" or ", GRAY), ("D+HP+HK", YELLOW),
+                (" for more brutal effects", GRAY)]
+PLUS_NOTE_NEW = [("+", YELLOW), (" new in Plus: CMOS Extra Moves on, mode Balanced", GRAY)]
+PLUS_FOOTER = FOOTER
+
+
+def plus_data():
+    """[(fighter, [(name, input, morph)], [(kind, name, input, where)])] from
+    move_list_plus.txt, in its order"""
+    out = []
+    for line in open(PLUS_TXT, encoding="utf-8"):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            out.append((line[1:-1], [], []))
+        elif line.startswith("> "):
+            kind, name, inp, where = [x.strip() for x in line[2:].split("|")]
+            if kind not in PLUS_ORDER + ["BR"]:
+                raise SystemExit(f"{PLUS_TXT}: {out[-1][0]}: kind {kind!r}")
+            out[-1][2].append((kind, name, inp, where))
+        else:
+            morph = line.startswith("- ")
+            name, inp = (line[2:] if morph else line).split("  ", 1)
+            out[-1][1].append((name.strip(), inp.strip(), morph))
+    return out
+
+
+def plus_fin(fins):
+    """a Plus fighter's finishing moves as [(name, input, where)] in the
+    window's order: the Fatalities, Stage Fatality, Friendship, Babality, the
+    Mercy, the Animality; and the Brutality's input or None"""
+    by = {}
+    for kind, name, inp, where in fins:
+        by.setdefault(kind, []).append((name, inp, where))
+    out = []
+    for kind in PLUS_ORDER:
+        if kind == "MERCY":
+            out.append(PLUS_MERCY)
+        elif kind == "AN":
+            out += [("Animality: " + n, i, w) for n, i, w in by.get(kind, [])]
+        elif kind in PLUS_KIND:
+            out += [(PLUS_KIND[kind], i, w) for _, i, w in by.get(kind, [])]
+        else:
+            out += by.get(kind, [])
+    return out, (by["BR"][0] if "BR" in by else None)
+
+
+def plus_columns(fin, label):
+    """the finishing moves in three columns, as the other pages': the move,
+    its input, where to stand; two spaces between them, one where the widest
+    needs it, and the long distances short ("Half screen": "Half") where it
+    still does not fit. Returns (heading row, move rows)"""
+    avail = RIGHT - LEFT + 1
+    for short in (False, True):
+        rows = [(n, i, SHORT_WHERE.get(w, w) if short else w) for n, i, w in fin]
+        fn = max(15, max(len(n) for n, _, _ in rows))           # 15: the heading
+        si = max(5, max(len(i) for _, i, _ in rows))            # 5: INPUT
+        sw = max(8, max(len(w) for _, _, w in rows))            # 8: DISTANCE
+        for gap in (2, 1):
+            if fn + si + sw + 2 * gap <= avail:
+                nw, iw = fn + gap, si + gap
+                head = row(("FINISHING MOVES", CYAN), (" " * (nw - 15), WHITE), ("INPUT", CYAN),
+                           (" " * (iw - 5), WHITE), ("DISTANCE", CYAN))
+                return head, [row((n, WHITE), (" " * (nw - len(n)), WHITE), (i, YELLOW),
+                                  (" " * (iw - len(i)), WHITE), (w, WHITE)) for n, i, w in rows]
+    raise SystemExit(f"{label}: the finishing moves need {fn + si + sw + 4} columns")
+
+
+def plus_page(fighter):
+    name, moves, fins = fighter
+    fin, br = plus_fin(fins)
+    body = [(row((name.upper(), CYAN), (" " * (RIGHT - LEFT + 1 - len(name) - len(PLUS_TITLE)), WHITE),
+                 (PLUS_TITLE, GRAY)), None),
+            (None, "blank1"),
+            (row(("SPECIAL MOVES", CYAN)), None)]
+    nw = max(26, max(len(n) for n, _, m in moves if not m) + 2)
+    for n, i, m in moves:
+        if not m:
+            body.append((row((n.ljust(nw), WHITE), (i, YELLOW)), None))
+    morphs = [m for m in moves if m[2]]
+    if morphs:
+        body.append((row(("MORPHS", CYAN)), None))
+        body += [(r, None) for r in morph_rows(morphs)]
+    body.append((None, "blank2"))
+    head, mine = plus_columns(fin, f"Plus {name}")
+    body += [(head, None)] + [(r, None) for r in mine]
+    if br:
+        # the 11 buttons are too wide for the input column: a row of its own
+        body.append((row((br[0] + " ", WHITE), (br[1], YELLOW), ("  " + br[2], WHITE)), None))
+        body.append((row(*PLUS_NOTE_BR), "brnote"))
+    if any(n.endswith(" +") for _, n, _, _ in fins):
+        body.append((row(*PLUS_NOTE_NEW), "plusnote"))
+    foot = [(row(*f), t) for f, t in zip(PLUS_FOOTER, ("foot0", "foot1", None))]
+    # room: the "+" note, the blank lines, the Brutality's note, then the
+    # footer's two key lines go, in that order
+    for tag in ("plusnote", "blank1", "blank2", "brnote", "foot0", "foot1"):
+        if len(body) + len(foot) <= ROWS:
+            break
+        body = [it for it in body if it[1] != tag]
+        foot = [it for it in foot if it[1] != tag]
+    if len(body) + len(foot) > ROWS:
+        raise SystemExit(f"Plus {name}: {len(body) + len(foot)} rows")
+    return fit([r for r, _ in body] + [None] * (ROWS - len(body) - len(foot)) + [r for r, _ in foot],
+               f"Plus {name}")
+
+
+def plus_pages():
+    """[(label, rows)] for UMK3 Plus's pages"""
+    return [(f"plus {f[0]}", plus_page(f)) for f in plus_data()]
+
+
+PLUS_ROM_NAME = {"Sub-Zero (Unmasked)": "Sub-Zero", "Sub-Zero (Classic)": "Classic Sub-Zero",
+                 "Smoke (Cyborg)": "Smoke", "Smoke (Human)": "Human Smoke"}
+PLUS_SLOT = {"F1": 0, "F2": 1, "ST": 2, "FR": 4, "BA": 5, "AN": 3}
+
+
+def plus_audit(path):
+    """Plus's inputs against its program image's move tables (the 23 fighters
+    UMK3 has: Noob Saibot and Rain are not in the tools' tables). The
+    Fatalities as a set (the page and the game number them differently);
+    each other kind by itself"""
+    mv = fm.rom_moves(open(path, "rb").read(), "umk3")
+    same = total = 0
+    for name, _, fins in plus_data():
+        rn = PLUS_ROM_NAME.get(name, name)
+        if rn not in fm.CHARS:
+            print(f"{name}: not in the program tables' 23 fighters")
+            continue
+        c = fm.CHARS.index(rn)
+        rom = {s: fm.notation(p) for (cc, s), p in mv.items() if cc == c}
+        page_ = {}
+        for kind, _, inp, _ in fins:
+            page_.setdefault(kind, []).append(inp)
+        fats = set(page_.get("F1", []) + page_.get("F2", []))
+        game = {rom[s] for s in (0, 1) if s in rom}
+        checks = [("Fatalities", sorted(fats), sorted(game), fats == game)]
+        for kind in ("ST", "FR", "BA", "AN"):
+            p, g = page_.get(kind, [None])[0], rom.get(PLUS_SLOT[kind])
+            if p is not None or g is not None:
+                checks.append((kind, p, g, p == g))
+        for what, p, g, ok in checks:
+            total += 1
+            same += ok
+            if not ok:
+                print(f"{name:20s} {what:10s} page {p!r}  game {g!r}")
+    print(f"{same} of {total} inputs are the game's own, as written")
+
+
 def page_logo(k):
     """what page k is drawn over: 0 the dimmed game, else the logo
     (movelist_logo.py: 1 MK3, 2 UMK3, 3 Open Ice, 4 NBA Hangtime, 5 NBA
@@ -435,6 +614,8 @@ def page_logo(k):
         return 4 if k < HANGTIME_PAGE + 2 else 5
     if OPENICE_PAGE <= k < OPENICE_PAGE + OI_PLAYER_PAGES + 2:
         return 3
+    if PLUS_PAGE <= k < PLUS_PAGE + len(plus_data()):
+        return PLUS_LOGO
     return 0
 
 
@@ -447,7 +628,7 @@ def pages():
         for c in fm.OPT_ORDER[family]:
             out.append((f"{game} {fm.CHARS[c]}", page(game, table, c, programs, sp)))
     if len(out) != HANGTIME_PAGE:
-        raise SystemExit(f"{len(out)} Move List pages, the Secret Codes window starts at {HANGTIME_PAGE}")
+        raise SystemExit(f"{len(out)} Move List pages, the Secret Code List window starts at {HANGTIME_PAGE}")
     var, codes = hs.load()
     for v in sorted(var):
         p1, p2 = hangtime_pages(v, var[v], codes)
@@ -456,6 +637,9 @@ def pages():
     if len(out) != OPENICE_PAGE:
         raise SystemExit(f"Open Ice's pages start at {len(out)}, not {OPENICE_PAGE}")
     out += openice_pages()
+    if len(out) != PLUS_PAGE:
+        raise SystemExit(f"UMK3 Plus's pages start at {len(out)}, not {PLUS_PAGE}")
+    out += plus_pages()
     return out
 
 
@@ -534,6 +718,9 @@ def main():
         if a == ["--check"]:
             print("ROM images: " + ("OK" if not bad else "differ: " + ", ".join(bad)))
             sys.exit(1 if bad else 0)
+        return
+    if a[:1] == ["--plus-audit"] and len(a) == 2:
+        plus_audit(a[1])
         return
     if a[:1] == ["--show"]:
         ps = pages()
