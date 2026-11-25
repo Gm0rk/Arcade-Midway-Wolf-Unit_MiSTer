@@ -19,7 +19,7 @@
 //      254 + 3n lines, the line numbers in R rising through 0..253, columns
 //      untouched
 //
-//  Usage: Vwunit_crt [-off] [-vsize n] [-cabinet] [-autow] [-hsize n]
+//  Usage: Vwunit_crt [-off] [-vsize n] [-cabinet] [-hsize n]
 //                    [-hpos n] [-vshift n] [-frames n] [-log file]
 //    -off        CRT Adjust off (the module's pass-through path)
 //    -vsize n    V-Size step, -7..+7 (+ taller)
@@ -83,7 +83,7 @@ struct Frame {
 int main(int argc, char **argv)
 {
 	Verilated::commandArgs(argc, argv);
-	bool off = false, cab = false, autow = false;
+	bool off = false, cab = false;
 	int vsize = 0, hsize = 0, hpos = 0, vshift = 0, frames = 30;
 	int change_at = -1, change_to = 0, vt_at = -1, vt_to = 289, vt_line = 0;
 	bool vt57 = false;
@@ -91,7 +91,6 @@ int main(int argc, char **argv)
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "-off")) off = true;
 		else if (!strcmp(argv[i], "-cabinet")) cab = true;
-		else if (!strcmp(argv[i], "-autow")) autow = true;
 		else if (!strcmp(argv[i], "-vsize") && i + 1 < argc) vsize = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-hsize") && i + 1 < argc) hsize = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-hpos") && i + 1 < argc) hpos = atoi(argv[++i]);
@@ -108,7 +107,6 @@ int main(int argc, char **argv)
 
 	top = new Vwunit_crt;
 	top->crt_en = off ? 0 : 1;
-	top->autow = autow;
 	top->scandoubler = 0;
 	top->vt57 = vt57;
 	top->nat_lines = VNAT;
@@ -271,14 +269,14 @@ int main(int argc, char **argv)
 			std::vector<uint32_t> &D = F.lines[i].dots;
 			if (D.empty()) continue;
 			pic++;
-			// columns: consecutive, the whole picture unless H-Size or Auto-Width change it
+			// columns: consecutive, the whole picture unless H-Size or H-Position change it
 			int c0 = ((D.front() >> 8) & 1) << 8 | (D.front() & 0xFF);
 			for (size_t k = 1; k < D.size(); k++) {
 				int c = ((D[k] >> 8) & 1) << 8 | (D[k] & 0xFF);
 				if (c != c0 + (int)k) { fail("column", f, c, c0 + (long)k); break; }
 				if (((D[k] >> 16) & 0xFF) != ((D[0] >> 16) & 0xFF)) { fail("line number inside a line", f, (D[k] >> 16) & 0xFF, (D[0] >> 16) & 0xFF); break; }
 			}
-			if (!hsize && !hpos && !autow && (D.size() != 400 || c0 != 0)) fail("dots in a line", f, D.size(), 400);
+			if (!hsize && !hpos && (D.size() != 400 || c0 != 0)) fail("dots in a line", f, D.size(), 400);
 			int r = (D[0] >> 16) & 0xFF;
 			if (prev < 0 && r > (cab ? 1 : 0)) fail("first picture line", f, r, 0);
 			if (!cab) {
