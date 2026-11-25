@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================================
-#  check.py - the Move List / Secret Codes window's frames against
+#  check.py - the Move List / Secret Code List window's frames against
 #  tools/move_list.py
 #
 #  Runs obj_dir/Vwunit_movelist for each page (and once with the window
