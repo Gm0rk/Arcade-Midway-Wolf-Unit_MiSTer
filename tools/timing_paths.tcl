@@ -3,24 +3,32 @@
 # timing_paths.tcl - list the worst setup paths of the last compilation
 #
 # Run automatically after every compilation by post_flow.tcl (the project's
-# post-flow script, set in Arcade-Midway-Wolf-Unit.qsf). By hand, from the project
+# post-flow script, set in the project's .qsf). By hand, from the project
 # folder and without recompiling:
 #   quartus_sta -t tools/timing_paths.tcl
 # (quartus_sta is in the Quartus bin64 folder, e.g.
 #  C:\intelFPGA_lite\17.0\quartus\bin64\quartus_sta.exe)
 #
-# Writes output_files/Arcade-Midway-Wolf-Unit.paths.txt: a one-line summary of the
-# 100 worst setup paths of every clock, then the full detail of the 10 worst,
-# then up to 600 worst paths of the core clock in summary form.
+# Writes output_files/<project>.paths.txt, <project> being the name of the .qpf
+# in the folder it runs from (Arcade-Midway-Wolf-Unit in Production,
+# Arcade-Midway-Wolf-Unit_test in Test); the file's first line names it too.
+# The file holds a one-line summary of the 100 worst setup paths of every
+# clock, then the full detail of the 10 worst, then up to 600 worst paths of
+# the core clock in summary form.
 # The compilation's own .sta.rpt also shows the worst path of each clock now
-# (TIMEQUEST_DO_REPORT_TIMING in Arcade-Midway-Wolf-Unit.qsf).
+# (TIMEQUEST_DO_REPORT_TIMING in the .qsf).
 #
 # Whether timing was met is tools/check_timing.py's job (every clock, every
 # check type); this file says which paths to look at when it was not.
 #
 # --------------------------------------------------------------------------
 
-set project  "Arcade-Midway-Wolf-Unit"
+# the project is the one .qpf in the folder this runs from
+set qpfs [glob -nocomplain *.qpf]
+if {[llength $qpfs] != 1} {
+	error "timing_paths.tcl: expected one .qpf in [pwd], found [llength $qpfs]; run it from the project folder"
+}
+set project  [file rootname [lindex $qpfs 0]]
 set out_file "output_files/$project.paths.txt"
 
 project_open $project -revision $project
@@ -29,6 +37,9 @@ read_sdc
 update_timing_netlist
 
 file delete -force $out_file
+set fh [open $out_file w]
+puts $fh "timing_paths.tcl: project $project, [clock format [clock seconds] -format {%Y-%m-%d %H:%M:%S}]\n"
+close $fh
 foreach_in_collection clk [all_clocks] {
 	set name [get_clock_info -name $clk]
 	report_timing -setup -to_clock $name -npaths 100 -detail summary -file $out_file -append
