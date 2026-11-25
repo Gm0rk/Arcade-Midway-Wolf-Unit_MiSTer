@@ -1,4 +1,5 @@
 -- finishing_moves.lua - the core's finishing moves played in MAME 0.289 (MK3, UMK3)
+-- and in HBMAME 0.289 (UMK3 Plus: stock MAME does not run it)
 --
 -- tools/finishing_moves.py --mame runs this once per character. From
 -- power-on it inserts coins, starts a two-player game, picks the fighters
@@ -22,9 +23,26 @@
 --   program    as rtl/wunit_finish_moves.vh lists them (U D F B HP LP HK LK
 --              BL RN, a+b together, hold:x, rel:x, w:frames, t:on/off; tapped
 --              4 frames, 4 apart), or one token a frame, r:IN0.IN1 in hex, as
---              sim/finish prints what the core's player holds
+--              sim/finish prints what the core's player holds. For direct
+--              finishers (the core's read patch) sim/finish -cfg also says
+--              when the patch goes on and off: p:WWWWW:F reads program ROM
+--              word WWWWW (hex) as 0 from then on (F 1: the player stops
+--              when the game starts the move, as the core's does), p:off
 -- FM_OUT/results.txt: "id distance measured outcome" a line, "done" at the
 -- end; measured is the distance when the move's last input went in.
+--
+-- FM_TRACE: a file that gets a line each frame while a move is played
+-- (frame, FINISH HIM state, finishing move type, both energies, both X, IN0, IN1).
+--
+-- FM_DUMP=file with FM_SCENARIO=f|m: no tests; one game from the fighter
+-- select on, played straight through (no state loads): f the winner wins two
+-- rounds, the move FM_PROG (tokens as above) is entered at FM_DIST at the
+-- FINISH HIM, the game runs on 900 frames; m the winner wins round 1, the
+-- other round 2, the winner round 3 and enters FM_PROG at the FINISH HIM.
+-- FILE gets "frame word value" (hex words) for every main RAM word the
+-- finishing move player watches, in the frame it changes (sim/finish/
+-- check_replay.py feeds that to the player; the line "frame fffff 0" marks
+-- the frame the move is entered at).
 --
 -- Other settings: FM_UMK3 (1: UMK3's RAM layout, else MK3's), FM_KSTATE (the
 -- state variable's main RAM word, hex), FM_LEAD (frames before a move,
@@ -68,6 +86,21 @@ local function xpos(p)
 end
 local function energy(p) return rd(pb[p] + 9) end
 
+-- the core's one-word ROM read patch (direct finishers): the word's real
+-- value is kept while it reads 0
+local rom = machine.memory.regions[":maincpu"]
+local patched, saved = nil, 0
+local watching, aborted = false, false
+local function patch_off()
+	if patched then rom:write_u16(patched * 2, saved) patched = nil end
+end
+local function patch_on(w)
+	patch_off()
+	saved = rom:read_u16(w * 2)
+	patched = w
+	rom:write_u16(w * 2, 0)
+end
+
 local res = assert(io.open(out .. "/results.txt", "w"))
 local function say(s) res:write(s .. "\n") res:flush() end
 
@@ -89,10 +122,44 @@ end
 local coin = {}
 for _, f in pairs(machine.ioport.ports[":IN2"].fields) do coin[f.mask] = f end
 
+local dump = env("FM_DUMP") and io.open(env("FM_DUMP"), "w")
+local dprev = {}
+local function dump_frame(frame)
+	local words = { kst, fhv, ftv, pb[1], pb[1] + 1, pb[1] + 6, pb[1] + 9, pb[1] + 12, pb[2], pb[2] + 1, pb[2] + 6, pb[2] + 9, pb[2] + 12 }
+	for _, w in ipairs(words) do
+		local v = rd(w)
+		if dprev[w] ~= v then
+			dprev[w] = v
+			dump:write(string.format("%d %x %x\n", frame, w, v))
+		end
+	end
+	-- the fighters' X positions: the game writes them every frame
+	for p = 1, 2 do
+		local o = obj(p)
+		if o then dump:write(string.format("%d %x %x\n", frame, o + 9, rd(o + 9))) end
+	end
+	dump:flush()
+end
+
 local frame = 0
 local function set(p, k, on) fields[p][k]:set_value(on and 1 or 0) end
 local function release_all() for p = 1, 2 do for _, f in pairs(fields[p]) do f:set_value(0) end end end
-local function wait(n) for _ = 1, n do coroutine.yield() end end
+-- FM_TRACE=file: a line a frame while a move is played, "frame fh type e1 e2 x1 x2"
+local trace = env("FM_TRACE") and io.open(env("FM_TRACE"), "w")
+local tracing = false
+local function wait(n)
+	for _ = 1, n do
+		coroutine.yield()
+		if trace and tracing then
+			trace:write(string.format("%d %d %d %d %d %d %d %04X %04X\n", frame, rd(fhv), rd(ftv), energy(1), energy(2), xpos(1), xpos(2),
+				machine.ioport.ports[":IN0"]:read(), machine.ioport.ports[":IN1"]:read()))
+			trace:flush()
+		end
+		-- the game has started the move (the core's player stops there)
+		if watching and not aborted and rd(ftv) ~= 0 then aborted = true end
+		if aborted then return end
+	end
+end
 local t_on, t_off = 4, 4
 local function tap(p, keys)
 	for _, k in ipairs(keys) do set(p, k, true) end
@@ -114,12 +181,23 @@ local function do_move(p, prog)
 	for t in prog:gmatch("%S+") do toks[#toks + 1] = t end
 	local dist
 	t_on, t_off = 4, 4
+	watching, aborted = false, false
 	for i, tok in ipairs(toks) do
+		if aborted then
+			dist = math.abs(xpos(1) - xpos(2))
+			break
+		end
 		if i == #toks then dist = math.abs(xpos(1) - xpos(2)) end
 		local r0, r1 = tok:match("^r:(%x+)%.(%x+)$")
+		local pw, pf = tok:match("^p:(%x+):(%d)$")
 		local h, r, w = tok:match("^hold:(.+)$"), tok:match("^rel:(.+)$"), tok:match("^w:(%d+)$")
 		local tn, tf = tok:match("^t:(%d+)/(%d+)$")
-		if tn then
+		if tok == "p:off" then
+			patch_off()
+		elseif pw then
+			patch_on(tonumber(pw, 16))
+			watching = pf == "1"
+		elseif tn then
 			t_on, t_off = tonumber(tn), tonumber(tf)
 			wait(1)
 		elseif r0 then
@@ -139,16 +217,31 @@ local function do_move(p, prog)
 			tap(p, keys)
 		end
 	end
+	if aborted then dist = dist or math.abs(xpos(1) - xpos(2)) end
+	patch_off()
+	watching, aborted = false, false
 	return dist
 end
 
--- the winner d from the loser, the loser moved off the stage edge first
+-- the winner d from the loser, the loser moved off the stage edge first. The
+-- loser keeps the speed it was knocked down with and slides on about 10
+-- pixels after it is put down: the winner goes d from where it comes to rest
+-- (up to Build 49 both were put down at once and the move was checked d + 10
+-- apart, which is what the Move List's distances were measured at)
 local function place(d)
 	local l = 3 - winner
 	local s = xpos(l) > xpos(winner) and 1 or -1
-	local xl = xpos(l) - s * edge
-	wr(obj(l) + 9, xl)
-	wr(obj(winner) + 9, xl - s * d)
+	wr(obj(l) + 9, xpos(l) - s * edge)
+	if env("FM_SETTLE") == "0" then wr(obj(winner) + 9, xpos(l) - s * d) return end
+	local still, last = 0, nil
+	for _ = 1, 40 do
+		wait(1)
+		local x = xpos(l)
+		still = (x == last) and still + 1 or 0
+		last = x
+		if still >= 3 then break end
+	end
+	wr(obj(winner) + 9, xpos(l) - s * d)
 end
 
 local function win_round(w)
@@ -180,6 +273,15 @@ end
 -- the finishing move type, or the loser's energy back (Mercy)
 local function outcome(l)
 	for i = 1, 300 do
+		if rd(ftv) == 6 then
+			-- UMK3 Plus's Mercy sets the finish type to 6 as well as giving the loser
+			-- his energy back (stock UMK3's leaves it 0): the energy tells which it was
+			for j = 1, 120 do
+				if energy(l) > 0 and energy(l) < 0x100 then return "revived" end
+				wait(1)
+			end
+			return "type6"
+		end
 		if rd(ftv) ~= 0 then return "type" .. rd(ftv) end
 		if energy(l) > 0 and energy(l) < 0x100 then return "revived" end
 		if rd(kst) ~= 2 and i > 30 then return "none" end
@@ -201,7 +303,7 @@ local function setup(plan, name)
 end
 
 local tests = {}
-for line in io.lines(env("FM_TESTS")) do
+for line in (env("FM_TESTS") and io.lines(env("FM_TESTS")) or function() end) do
 	local id, kind, dists, prog = line:match("^(%S+)%s+(%S+)%s+(%S+)%s+(.+)$")
 	if id then
 		local ds = {}
@@ -212,14 +314,26 @@ end
 
 local function run(t, st)
 	for _, d in ipairs(t.dists) do
+		patch_off()
 		machine:load(st) wait(2)
+		-- UMK3 Plus's Mercy leaves the finish type at 6, and the state after it is
+		-- saved with that: the game would look as if it had taken the move already
+		wr(ftv, 0)
 		release_all()
 		wait_finish()
 		place(d)
 		wait(lead)
+		tracing = trace ~= nil
+		if trace then trace:write(string.format("# %s %d\n", t.id, d)) end
 		local dist = do_move(winner, t.prog)
 		local o = outcome(3 - winner)
+		if trace then release_all() wait(90) end       -- what the game does next
+		tracing = false
+		-- let the game see the buttons let go before the next run loads its
+		-- state: a move the game took stops the program with a button down,
+		-- and the next run would start with that button held
 		release_all()
+		wait(3)
 		say(string.format("%s %d %d %s", t.id, d, dist or -1, o))
 	end
 end
@@ -238,6 +352,30 @@ local function main()
 	upto(850) set(1, "HP", true) set(2, "HP", true)
 	upto(852) machine:save("sel")
 	upto(855) release_all()
+	local scen = env("FM_SCENARIO")
+	if scen then
+		fought = false                  -- the fighters as FM_P1 / FM_P2 say, until the fight starts
+		local w = winner
+		local plan = scen == "f" and (w == 1 and "11" or "22") or (w == 1 and "121" or "212")
+		for i = 1, #plan do
+			if not win_round(tonumber(plan:sub(i, i))) then say("scenario failed " .. plan) say("done") return end
+		end
+		wait_finish()
+		if env("FM_RELOAD") then machine:save("rl") wait(2) machine:load("rl") wait(2) release_all() wait_finish() end
+		place(tonumber(env("FM_DIST") or "140"))
+		wait(lead)
+		tracing = trace ~= nil
+		-- the move is picked here: the frame after the one the fighters were put down in
+		-- (the dump holds a frame's words as they were when it began)
+		if dump then dump:write(string.format("%d fffff 0\n", frame + 1)) end
+		local dist = do_move(w, env("FM_PROG") or "")
+		say("scenario " .. scen .. " " .. (dist or -1) .. " " .. outcome(3 - w))
+		tracing = false
+		release_all()
+		wait(900)
+		say("done")
+		return
+	end
 	local need = {}
 	for _, t in ipairs(tests) do need[t.kind] = true end
 	local w = winner
@@ -272,6 +410,7 @@ end
 local co = coroutine.create(main)
 sub = emu.add_machine_frame_notifier(function()
 	frame = frame + 1
+	if dump then dump_frame(frame) end
 	if not fought then
 		for p = 1, 2 do if pc[p] >= 0 then wr(pb[p] + 6, pc[p]) end end
 		if rd(kst) == 2 then fought = true end
