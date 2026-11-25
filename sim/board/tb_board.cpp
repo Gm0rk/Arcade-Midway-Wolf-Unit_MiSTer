@@ -27,12 +27,46 @@
 //     -alt            run the patched program copy (OSD "EJB Character
 //                     Endings"; the set's .cfg must have one)
 //     -kode N@F       at frame F, pick Kombat Kode N (OSD "Kombat Kodes",
-//                     status bit 18 + N; tools/kombat_kodes.py --core lists
+//                     the player's index: tools/kombat_kodes.py --core lists
 //                     them); the player's OSD messages are printed
+//     -kode-clear F   at frame F, pick Clear Kombat Kode (drops the kode that is
+//                     waiting or being entered; the player says which)
+//     -plus           the kode player's UMK3 Plus kodes (the Ultimate Kombat Kodes,
+//                     47-49, are Plus's own three, and its VS kodes 51-66, the OSD's
+//                     Plus VS Kodes page: pass it for the umk3p set)
+//     -level N        Fixed AI Difficulty on, level N (0-9): the board holds the
+//                     game's CPU level word (the set's .cfg lvl_word, MK3 and
+//                     UMK3) at N
+//     -aidiff N       Fixed AI Difficulty on, level N (1-10), on Open Ice, WWF and the Hangtimes:
+//                     the board gives the game N where it reads its difficulty adjustment, at
+//                     the set's .cfg level_site0-3 (the index in the program ROM of the
+//                     CALLA's first word; hex); -rdlog on those words shows the fetches
+//     -lvlfile FILE   every write to the CPU level word as the SDRAM takes it:
+//                     "fFRAME VALUE" (the level word's value as stored, after
+//                     the board's replacement)
 //     -pctrace FILE   write every retired instruction's PC
 //     -pcframes A B   only in frames A-B (each line: frame, PC)
 //     -wav FILE       the sound board's DAC words as a WAV file (16-bit mono,
 //                     31250 Hz)
+//     -cheat F:FILE   at frame F (0: right after reset) send the cheat units in FILE
+//                     (one MRA hex string per line, e.g. "511A 1380 0000 FF00"; an
+//                     empty file is an empty transfer) the way Main_MiSTer does (ROM
+//                     index 255); repeatable. The engine's unit count and overflow
+//                     flag are printed when a transfer ends. Every one-shot write
+//                     the board makes is checked: the SDRAM word and the cache line
+//                     must end up as (word & ~mask) | data unless the CPU wrote the
+//                     word meanwhile (tools: tools/wolf_cheats.py writes the units)
+//     -cheatmenu A:B  the cheats are off (a test menu is selected) in frames A-B
+//     -attract F[:A0:W0[:A1:W1]]
+//                     Sound Options, Attract Sound Always On, from frame F on (at_en);
+//                     the units are the set's .cfg attract_a0 / w0 / a1 / w1 (word index in
+//                     the program ROM, the word it becomes, hex) unless given here
+//     -rdlog FILE LO HI [F0 F1]
+//                     log every CPU read of the words LO-HI (hex word addresses, e.g.
+//                     FF93A57 or 106222) in frames F0-F1: frame, word, PC, data, and
+//                     for main RAM the word the SDRAM holds at that moment
+//     -rdnofetch      -rdlog leaves out the program ROM's instruction fetches (the word
+//                     read is the PC's or one or two words after it)
 //
 // Frame numbers count the board's vertical blanks from reset; the first
 // complete picture is frame 1.
@@ -54,6 +88,9 @@ static uint64_t cyc = 0;
 
 // ---------------------------------------------------------------- SDRAM ----
 static std::vector<uint16_t> sdram(16 * 1024 * 1024);      // 32 MB
+static FILE *lvlf = nullptr;                               // -lvlfile: the CPU level word's writes
+static uint32_t lvl_sd = 0;                                // its SDRAM word index (main RAM is at 0x1F80000 bytes)
+static void lvl_log(uint16_t v);                           // (below, with the frame counter)
 static int sd_row[4];
 static std::map<uint64_t, uint16_t> sd_sched;              // cycle -> DQ value
 
@@ -75,6 +112,7 @@ static void sdram_after_edge()
 			uint16_t &m = sdram[w];
 			if (!top->SDRAM_DQML) m = (m & 0xFF00) | (d & 0x00FF);
 			if (!top->SDRAM_DQMH) m = (m & 0x00FF) | (d & 0xFF00);
+			if (lvlf && w == lvl_sd) lvl_log(m);
 		}
 	}
 	auto it = sd_sched.find(cyc);
@@ -136,6 +174,7 @@ static void apply_inputs();
 static std::vector<uint32_t> frame_px, line_px;
 static bool prev_hb = true, prev_vb = true;
 static int frame_no = 0;
+static void lvl_log(uint16_t v) { fprintf(lvlf, "f%05d %04x\n", frame_no, v); fflush(lvlf); }
 static uint64_t frame_cyc = 0;           // clock of the last frame start (bus log stamps)
 static std::set<int> dump_frames;
 static std::string out_dir, set_name;
@@ -170,6 +209,76 @@ static void video_sample()
 	}
 	prev_hb = hb;
 	prev_vb = vb;
+}
+
+// ------------------------------------------------------------- cheats ----
+struct CheatSend { int frame; std::vector<uint16_t> words; bool done = false; };
+static std::vector<CheatSend> cheat_sends;
+static CheatSend *cheat_cur = nullptr;
+static size_t cheat_pos = 0;
+static int cheat_gap = 0;
+static size_t cheat_units_sent = 0;
+static uint64_t cheat_report_at = 0;
+static int cheat_en_from = -1, cheat_en_to = -1;          // -cheatmenu: cheats off in these frames
+static int attract_from = -1;                             // -attract: at_en from this frame
+static bool at_over = false;                              // ... with units of its own
+static unsigned at_a[2], at_w[2];
+static FILE *rdlog = nullptr;
+static bool rd_nofetch = false;
+static uint64_t rom_dist[5];                              // ROM reads by words from the PC: 0, 1, 2, 3-15, further
+static uint32_t rd_lo = 0, rd_hi = 0;
+static int rd_f0 = 0, rd_f1 = 1 << 30;
+static int pk_total = 0, pk_ok = 0, pk_over = 0, pk_bad = 0, pk_cache_bad = 0, pk_cache_skip = 0;
+
+struct PokeWatch { uint64_t at; int frame; uint32_t wa; uint16_t mask, data, before; bool overwritten; bool done1, done2; };
+static std::vector<PokeWatch> pkw;
+static const uint32_t SD_RAM_WORD = 0x1F80000 / 2;        // main RAM's first word in the SDRAM model
+
+static std::vector<uint16_t> load_cheat_words(const char *path)
+{
+	std::vector<uint16_t> w;
+	FILE *f = fopen(path, "r");
+	if (!f) { perror(path); exit(1); }
+	char line[256];
+	while (fgets(line, sizeof line, f)) {
+		const char *p = line;
+		while (*p == ' ' || *p == '\t') p++;
+		if (*p == '#' || *p == '\n' || *p == '\r' || !*p) continue;
+		unsigned a, b;
+		int n;
+		int got = 0;
+		while (sscanf(p, " %2x%2x%n", &a, &b, &n) == 2) { w.push_back(a | b << 8); p += n; got++; }
+		if (got != 4) { fprintf(stderr, "%s: a unit has 4 words: %s", path, line); exit(1); }
+	}
+	fclose(f);
+	return w;
+}
+
+// one clock of the HPS side: the words of a transfer, one every other clock
+static void cheat_step()
+{
+	top->ch_wr = 0;
+	if (!cheat_cur) {
+		for (auto &c : cheat_sends)
+			if (!c.done && frame_no >= c.frame) { cheat_cur = &c; cheat_pos = 0; cheat_gap = 3; break; }
+		top->ch_dl = 0;
+		return;
+	}
+	top->ch_dl = 1;
+	if (cheat_gap > 0) { cheat_gap--; return; }
+	if (cheat_pos < cheat_cur->words.size()) {
+		top->ch_wr = 1;
+		top->ch_wi = cheat_pos;
+		top->ch_wd = cheat_cur->words[cheat_pos++];
+		cheat_gap = 1;
+	}
+	else if (cheat_gap == 0) {
+		cheat_units_sent = cheat_cur->words.size() / 4;
+		cheat_cur->done = true;
+		cheat_cur = nullptr;
+		top->ch_dl = 0;
+		cheat_report_at = cyc + 200;
+	}
 }
 
 // --------------------------------------------------------------- inputs ----
@@ -208,7 +317,10 @@ int main(int argc, char **argv)
 	int dsw_override = -1;
 	bool no_pal_ring = false;
 	int code_frame = -1;
-	int kode_n = -1, kode_frame = -1;
+	int kode_n = -1, kode_frame = -1, kode_clear_frame = -1;
+	bool kode_plus = false;
+	int level = -1;
+	int dif_level = -1;
 	bool use_alt = false;
 	FILE *wav = nullptr;
 	FILE *bl = nullptr;
@@ -219,7 +331,12 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-nopalring")) no_pal_ring = true;
 		else if (!strcmp(argv[i], "-code")) code_frame = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-alt")) use_alt = true;
+		else if (!strcmp(argv[i], "-level")) level = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-aidiff")) dif_level = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-lvlfile")) lvlf = fopen(argv[++i], "w");
 		else if (!strcmp(argv[i], "-kode")) sscanf(argv[++i], "%d@%d", &kode_n, &kode_frame);
+		else if (!strcmp(argv[i], "-kode-clear")) kode_clear_frame = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-plus")) kode_plus = true;       // the kode player's Plus kodes (UMK3 Plus)
 		else if (!strcmp(argv[i], "-buslog")) {
 			bl = fopen(argv[++i], "w");
 			bl_from = atoi(argv[++i]);
@@ -232,6 +349,25 @@ int main(int argc, char **argv)
 			if (!wav) { perror(argv[i]); return 1; }
 			fwrite(std::string(44, '\0').data(), 1, 44, wav);    // header at the end
 		}
+		else if (!strcmp(argv[i], "-cheat")) {
+			int fr; char path[400];
+			if (sscanf(argv[++i], "%d:%399s", &fr, path) != 2) { fprintf(stderr, "-cheat F:FILE\n"); return 1; }
+			CheatSend c; c.frame = fr; c.words = load_cheat_words(path);
+			cheat_sends.push_back(c);
+		}
+		else if (!strcmp(argv[i], "-cheatmenu")) sscanf(argv[++i], "%d:%d", &cheat_en_from, &cheat_en_to);
+		else if (!strcmp(argv[i], "-attract")) {
+			unsigned a0, w0, a1, w1;
+			int n = sscanf(argv[++i], "%d:%x:%x:%x:%x", &attract_from, &a0, &w0, &a1, &w1);
+			if (n >= 3) { at_over = true; at_a[0] = a0; at_w[0] = w0; at_a[1] = n >= 5 ? a1 : 0; at_w[1] = n >= 5 ? w1 : 0; }
+		}
+		else if (!strcmp(argv[i], "-rdlog")) {
+			rdlog = fopen(argv[++i], "w");
+			rd_lo = strtoul(argv[++i], nullptr, 16);
+			rd_hi = strtoul(argv[++i], nullptr, 16);
+			if (i + 2 < argc && argv[i + 1][0] != '-' && argv[i + 2][0] != '-') { rd_f0 = atoi(argv[++i]); rd_f1 = atoi(argv[++i]); }
+		}
+		else if (!strcmp(argv[i], "-rdnofetch")) rd_nofetch = true;
 		else if (!strcmp(argv[i], "-press")) {
 			Press p; char port[8];
 			sscanf(argv[++i], "%d:%7[^:]:%hx:%d", &p.frame, port, &p.mask, &p.len);
@@ -278,10 +414,46 @@ int main(int argc, char **argv)
 	top->code_sel = (game == 0 || game == 1) ? 1 : (game == 4) ? 2 : 0;
 	top->code_start = 0;
 	top->kode_sel = 0;
+	top->kode_clr = 0;
 	top->kode_idx = kode_n >= 0 ? kode_n : 0;
+	top->kode_plus = kode_plus;
 	top->kode_state = strtoul(cfg["kode_state"].c_str(), nullptr, 16);
+	unsigned lvl_word = strtoul(cfg["lvl_word"].c_str(), nullptr, 16);
+	top->lvl_wa = lvl_word;
+	top->lvl_val = level >= 0 ? level : 0;
+	top->lvl_on = level >= 0 && lvl_word != 0;
+	lvl_sd = 0x1F80000 / 2 + lvl_word;
+	if (level >= 0 && !lvl_word) { fprintf(stderr, "-level: %s has no CPU level word\n", argv[2]); return 1; }
+	{
+		// Fixed AI Difficulty on Open Ice, WWF, the Hangtimes: the MRA's four call sites, 19 bits each in dif_a
+		char key[16];
+		bool any = false;
+		for (int w = 0; w < 3; w++) top->dif_a[w] = 0;
+		for (int k = 0; k < 4; k++) {
+			snprintf(key, sizeof key, "level_site%d", k);
+			uint32_t a = strtoul(cfg[key].c_str(), nullptr, 16) & 0x7FFFF;
+			any |= a != 0;
+			for (int b = 0; b < 19; b++)
+				if ((a >> b) & 1) top->dif_a[(19 * k + b) >> 5] |= 1u << ((19 * k + b) & 31);
+		}
+		if (dif_level >= 0 && !any) { fprintf(stderr, "-aidiff: %s has no difficulty sites\n", argv[2]); return 1; }
+		top->dif_val = dif_level >= 0 ? dif_level : 0;
+		top->dif_en = dif_level >= 0 && any;
+	}
 	top->dsw = dsw_override >= 0 ? dsw_override : strtol(cfg["dsw"].c_str(), nullptr, 16);
 	apply_inputs();
+	if (!at_over) {
+		at_a[0] = strtoul(cfg["attract_a0"].c_str(), nullptr, 16); at_w[0] = strtoul(cfg["attract_w0"].c_str(), nullptr, 16);
+		at_a[1] = strtoul(cfg["attract_a1"].c_str(), nullptr, 16); at_w[1] = strtoul(cfg["attract_w1"].c_str(), nullptr, 16);
+	}
+	top->at_a0 = at_a[0]; top->at_w0 = at_w[0]; top->at_a1 = at_a[1]; top->at_w1 = at_w[1];
+	top->at_en = 0;
+	top->ch_en = 1;
+	top->ch_clr = 0;
+	top->ch_dl = 0;
+	top->ch_wr = 0;
+	top->ch_wi = 0;
+	top->ch_wd = 0;
 
 	// reset: the SDRAM controller initialises first
 	top->reset = 1;
@@ -290,6 +462,7 @@ int main(int argc, char **argv)
 	top->eval();
 	for (int i = 0; i < 20000; i++) {
 		if (i == 100) top->sdram_init = 0;
+		top->ch_clr = (i >= 10 && i < 14);                  // the download that precedes the reset
 		ddr_before_edge();
 		top->clk = 1; top->eval();
 		sdram_after_edge();
@@ -299,17 +472,85 @@ int main(int argc, char **argv)
 	top->reset = 0;
 
 	bool code_done = false, kode_done = false;
-	static const char *kode_msg[4] = {"", "Kode set for next VS screen", "Kode set for next game over", "Kombat Kode entered"};
+	static const char *kode_msg[17] = {"", "Kode set for next VS screen", "Kode set for next game over", "Kombat Kode entered",
+	                                   "", "", "", "", "", "", "", "", "", "", "",
+	                                   "Kombat Kode cleared", "No Kombat Kode was waiting"};
+	bool clear_done = false;
 	while (frame_no < exit_at) {
 		// the OSD trigger: one clock
 		top->code_start = !code_done && code_frame >= 0 && frame_no >= code_frame;
 		if (top->code_start) code_done = true;
 		top->kode_sel = !kode_done && kode_n >= 0 && frame_no >= kode_frame;
 		if (top->kode_sel) kode_done = true;
+		top->kode_clr = !clear_done && kode_clear_frame >= 0 && frame_no >= kode_clear_frame;
+		if (top->kode_clr) clear_done = true;
+		cheat_step();
+		top->ch_en = !(cheat_en_from >= 0 && frame_no >= cheat_en_from && frame_no <= cheat_en_to);
+		top->at_en = attract_from >= 0 && frame_no >= attract_from;
 		ddr_before_edge();
 		bool ce = top->ce_pix;
 		top->clk = 1; top->eval();
 		sdram_after_edge();
+		if (cheat_report_at && cyc >= cheat_report_at) {
+			fprintf(stderr, "frame %d: cheat transfer of %zu units: engine holds %d, overflow %d\n", frame_no,
+			        cheat_units_sent, (int)top->ch_units, (int)top->ch_ovf);
+			cheat_report_at = 0;
+		}
+		if (rdlog && top->dbg_rd && (top->dbg_raddr >> 19) == 0x1FF) {
+			uint32_t dl = (top->dbg_raddr - (top->dbg_rpc >> 4)) & 0x7FFFF;
+			rom_dist[dl < 3 ? dl : dl < 16 ? 3 : 4]++;
+		}
+		if (rdlog && top->dbg_rd && frame_no >= rd_f0 && frame_no <= rd_f1 && top->dbg_raddr >= rd_lo && top->dbg_raddr <= rd_hi) {
+			uint32_t ra = top->dbg_raddr, rpc = top->dbg_rpc;
+			bool fetch = (rpc >> 23) == 0x1FF && ((ra - (rpc >> 4)) & 0x7FFFF) < 3 && (ra >> 19) == 0x1FF;
+			if (!(rd_nofetch && fetch)) {
+				if ((ra >> 18) == 4)
+					fprintf(rdlog, "f%05d %07x pc %08x %04x ram %04x\n", frame_no, ra, rpc, (unsigned)top->dbg_rdata, sdram[SD_RAM_WORD + (ra & 0x3FFFF)]);
+				else
+					fprintf(rdlog, "f%05d %07x pc %08x %04x\n", frame_no, ra, rpc, (unsigned)top->dbg_rdata);
+			}
+		}
+		// one-shot writes: what the board did must be (word & ~mask) | data in the SDRAM and the cache
+		if (top->dbg_wr)
+			for (auto &w : pkw)
+				if (!w.done1 && (top->dbg_waddr == 0x100000u + w.wa)) w.overwritten = true;
+		if (top->dbg_pk_done) {
+			PokeWatch w = {cyc, frame_no, (uint32_t)top->dbg_pk_wa, (uint16_t)top->dbg_pk_mask, (uint16_t)top->dbg_pk_data,
+			               sdram[SD_RAM_WORD + top->dbg_pk_wa], false, false, false};
+			pkw.push_back(w);
+			pk_total++;
+			fprintf(stderr, "frame %d: poke word %06x mask %04x data %04x (the word was %04x)\n", frame_no, 0x100000 + w.wa, w.mask, w.data, w.before);
+		}
+		for (auto &w : pkw) {
+			uint16_t want = (w.before & ~w.mask) | w.data;
+			if (!w.done2 && cyc >= w.at + 40) {
+				// the cache line holds the merged word when it is still the line
+				uint32_t idx = (w.wa >> 2) & 0x7FF;
+				auto *r = top->rootp;
+				uint8_t tag = r->sim_top__DOT__board__DOT__mc_tag[idx];
+				uint16_t cw = (w.wa & 3) == 0 ? r->sim_top__DOT__board__DOT__mc_d0[idx] :
+				              (w.wa & 3) == 1 ? r->sim_top__DOT__board__DOT__mc_d1[idx] :
+				              (w.wa & 3) == 2 ? r->sim_top__DOT__board__DOT__mc_d2[idx] : r->sim_top__DOT__board__DOT__mc_d3[idx];
+				if (w.overwritten) pk_cache_skip++;
+				else if (tag != (uint8_t)(0x20 | (w.wa >> 13))) pk_cache_skip++;     // the line was replaced
+				else if (cw != want) {
+					pk_cache_bad++;
+					fprintf(stderr, "POKE CACHE WRONG: word %06x cache %04x, wanted %04x\n", 0x100000 + w.wa, cw, want);
+				}
+				w.done2 = true;
+			}
+			if (!w.done1 && cyc >= w.at + 300) {
+				uint16_t got = sdram[SD_RAM_WORD + w.wa];
+				if (w.overwritten) pk_over++;
+				else if (got == want) pk_ok++;
+				else {
+					pk_bad++;
+					fprintf(stderr, "POKE SDRAM WRONG: word %06x holds %04x, wanted %04x (was %04x, mask %04x, data %04x)\n",
+					        0x100000 + w.wa, got, want, w.before, w.mask, w.data);
+				}
+				w.done1 = true;
+			}
+		}
 		if (ce) video_sample();
 		if (wav && top->snd_strobe) {
 			uint8_t w[2] = { (uint8_t)top->snd_sample, (uint8_t)(top->snd_sample >> 8) };
@@ -317,7 +558,7 @@ int main(int argc, char **argv)
 		}
 		if (top->kode_info_req)
 			fprintf(stderr, "frame %d: OSD info %d: %s\n", frame_no, top->kode_info,
-			        top->kode_info < 4 ? kode_msg[top->kode_info] : "?");
+			        top->kode_info < 17 && *kode_msg[top->kode_info] ? kode_msg[top->kode_info] : "?");
 		if (pct && top->dbg_retire && frame_no >= pc_from && frame_no <= pc_to)
 			fprintf(pct, "%05d %08x\n", frame_no, top->dbg_pc);
 		static bool irq_d = false, drawn_d = false;
@@ -346,6 +587,16 @@ int main(int argc, char **argv)
 	}
 	if (pct) fclose(pct);
 	if (bl) fclose(bl);
+	if (rdlog) {
+		fclose(rdlog);
+		fprintf(stderr, "program ROM reads by distance in words from the PC: 0 %llu, 1 %llu, 2 %llu, 3-15 %llu, further %llu\n",
+		        (unsigned long long)rom_dist[0], (unsigned long long)rom_dist[1], (unsigned long long)rom_dist[2],
+		        (unsigned long long)rom_dist[3], (unsigned long long)rom_dist[4]);
+	}
+	if (pk_total || !cheat_sends.empty())
+		fprintf(stderr, "pokes: %d written, SDRAM right %d, overwritten by the game %d, wrong %d; cache wrong %d (%d lines gone or overwritten)\n",
+		        pk_total, pk_ok, pk_over, pk_bad, pk_cache_bad, pk_cache_skip);
+	int rc = (pk_bad || pk_cache_bad) ? 2 : 0;
 	if (wav) {
 		// RIFF header: PCM, mono, 31250 Hz, 16 bits
 		uint32_t data = ftell(wav) - 44;
@@ -358,5 +609,5 @@ int main(int argc, char **argv)
 		fclose(wav);
 	}
 	delete top;
-	return 0;
+	return rc;
 }
