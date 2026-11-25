@@ -1,0 +1,90 @@
+--- a/src/frontend/mame/cheat.cpp
++++ b/src/frontend/mame/cheat.cpp
+@@ -75,6 +75,9 @@
+ #include "emu.h"
+ #include "cheat.h"
+ 
++#include <cstdlib>
++#include <cstdio>
++
+ #include "mame.h"
+ #include "ui/ui.h"
+ #include "ui/menu.h"
+@@ -831,6 +834,28 @@
+ }
+ 
+ 
++bool cheat_entry::wu_apply(int k)
++{
++	// sandbox only (WU_CHEAT): the state a person gets by switching the cheat on in the menu
++	if (m_parameter)
++	{
++		m_parameter->set_minimum_state();
++		for (int i = 0; i < k; i++)
++			m_parameter->set_next_state();
++	}
++	if (is_oneshot())
++		execute_on_script();
++	else if (is_oneshot_parameter())
++		execute_change_script();
++	else if (m_state != SCRIPT_STATE_RUN)
++	{
++		m_state = SCRIPT_STATE_RUN;
++		execute_on_script();
++	}
++	return true;
++}
++
++
+ //-------------------------------------------------
+ //  select_default_state - select the default
+ //  state for a cheat, or activate a oneshot cheat
+@@ -1383,6 +1408,38 @@
+ 	for (auto & elem : m_output)
+ 		elem.clear();
+ 
++	// sandbox only: WU_CHEAT="desc|item;desc|item" switches those cheats on at frame WU_CHEAT_FRAME
++	if (char const *wu = getenv("WU_CHEAT"))
++	{
++		char const *wf = getenv("WU_CHEAT_FRAME");
++		if (m_framecount == (wf ? atoi(wf) : 60))
++		{
++			std::string list(wu);
++			size_t pos = 0;
++			while (pos <= list.size())
++			{
++				size_t end = list.find(';', pos);
++				if (end == std::string::npos) end = list.size();
++				std::string item = list.substr(pos, end - pos);
++				size_t bar = item.rfind('|');
++				if (bar != std::string::npos)
++				{
++					std::string desc = item.substr(0, bar);
++					int k = atoi(item.c_str() + bar + 1);
++					bool found = false;
++					for (auto &cheat : m_cheatlist)
++						if (desc == cheat->description() && !found)
++						{
++							cheat->wu_apply(k);
++							found = true;
++						}
++					fprintf(stderr, "WU_CHEAT frame %d: %s|%d %s\n", int(m_framecount), desc.c_str(), k, found ? "applied" : "NOT FOUND");
++				}
++				pos = end + 1;
++			}
++		}
++	}
++
+ 	// iterate over running cheats and execute them
+ 	for (auto &cheat : m_cheatlist)
+ 		cheat->frame_update();
+--- a/src/frontend/mame/cheat.h
++++ b/src/frontend/mame/cheat.h
+@@ -264,6 +264,7 @@
+ 
+ 	// actions
+ 	bool activate();
++	bool wu_apply(int k);   // sandbox only: switch the cheat on, item k of its parameter
+ 	bool select_default_state();
+ 	bool select_previous_state();
+ 	bool select_next_state();
