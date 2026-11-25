@@ -55,16 +55,25 @@ assign BUTTONS   = 0;
 //////////////////////////////////////////////////////////////////
 
 `include "build_id.v"
-// The main page of every game: Video Settings (P1); the game's own items
-// (MK3 / UMK3, lines H2: Kombat Kodes with its category pages P3-P7, Move
-// List, Finishing Moves P9; the Hangtimes and Open Ice: Secret Codes);
-// DIP Switches (P2: each game's switches, Service Credit, Tilt); Secret
-// Menu (MK3 / UMK3, P8) or Secret Midway Menu (Hangtimes); Service Mode;
-// Pause when OSD is Open; Reset and Reset and close OSD. See
-// status_menumask for the mask bits. The framework reads at most 10,239
-// bytes of this string and has pages 1-9 only.
+`include "core_id.vh"   // CORE_NAME: Test or Production (see core_id.vh)
+// The main page of every game: Video Settings (P1), Sound Options (P5: MK3,
+// UMK3 and Open Ice), System Options (P2: the DIP Switches of the game, Service
+// Credit, Tilt, then Service Menu), a blank, Extras (P8), a blank, Pause when
+// OSD is Open, Reset and Reset and close OSD. Extras holds what the game adds,
+// in alphabetical order: MK3 / UMK3 (lines H2) Auto Finishing Moves (P9),
+// Cheats, Fixed AI Difficulty, Kombat Kodes (P3, with the Ultimate Kombat
+// Kodes on it and its pages P4 Fight and Messages, P6 Kombat Zone and, on UMK3
+// Plus, P7 Plus VS Kodes), Move List and Open EJB Menu; the other games
+// Cheats, Fixed AI Difficulty, Secret Code List (Off / On; left and right turn
+// its pages) and (the Hangtimes) Midway Menu (a trigger like Open EJB Menu:
+// it closes the OSD). A set with no cheats has no Cheats line (MRA
+// config byte 15 bit 4; on MK3 / UMK3 that is UMK3 Plus). See status_menumask
+// for the mask bits. The framework reads at most 10,239 bytes of this string
+// and has pages 1-9 only (all nine are in use; the DIP Switches are on the
+// System Options page itself, and the Round 1 Winner Battles and Messages
+// kodes are on the Fight page, P4, to leave P7 to UMK3 Plus's VS kodes).
 localparam CONF_STR = {
-	"A.MIDWAYW;;",
+	"A.", `CORE_NAME, ";;",
 	"-;",
 	"P1,Video Settings;",
 	"P1-;",
@@ -74,20 +83,62 @@ localparam CONF_STR = {
 	"P1-;",
 	"P1O[14],Video Timing,Native 54.7Hz,57Hz;",
 	"P1O[101],CRT Adjust,Off,On;",
-	"H1P1O[102],CRT Auto-Width,Off,On;",
 	"H1P1O[100:96],CRT H-Size,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"H1P1O[85:79],CRT H-Position,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,+16,+17,+18,+19,+20,+21,+22,+23,+24,+25,+26,+27,+28,+29,+30,+31,+32,+33,+34,+35,+36,+37,+38,+39,+40,+41,+42,+43,+44,+45,+46,+47,+48,-48,-47,-46,-45,-44,-43,-42,-41,-40,-39,-38,-37,-36,-35,-34,-33,-32,-31,-30,-29,-28,-27,-26,-25,-24,-23,-22,-21,-20,-19,-18,-17,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"H1P1O[78:74],CRT V-Shift,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"H1P1O[89:86],CRT V-Size,0,+1,+2,+3,+4,+5,+6,+7,-7,-6,-5,-4,-3,-2,-1;",
 	"H1P1O[90],CRT V-Size Mode,PVM,Cabinet;",
+	// the main page: Sound Options (MK3 / UMK3, Open Ice), System Options, Extras, then Pause when OSD is Open and Reset
+	"H2P5,Sound Options;",
+	"h2H7P5,Sound Options;",
+	"P2,System Options;",
 	"-;",
-	// MK3 / UMK3: Kombat Kodes (P3, categories P4-P7), Move List, Finishing Moves (P9)
-	"H2P3,Kombat Kodes;",
+	"P8,Extras;",
+	"-;",
+	// System Options (P2, every game): the DIP Switches, one list in alphabetical order, each game's lines shown (see DSW),
+	// then Service Menu (the test switch)
+	"P2-;",
+	"P2-,Dip Switches;",
+	"H2P2O[127],Attract Sound,On,Off;",
+	"h2H7P2O[127],Attract Sound,On,Off;",
+	"H4P2O[126],Bill Validator,Off,On;",
+	"h2H8P2O[126],Bill Validator,Off,On;",
+	"H2P2O[94],Blood,On,Off;",
+	"h2HAP2O[94],Cabinet,2-player,4-player;",
+	"H2H4P2O[124:120],Coinage,USA-1,USA-2,USA-3,USA-4,USA-ECA,USA-Free Play,German-1,German-2,German-3,German-4,German-5,German-ECA,German-Free Play,French-1,French-2,French-3,French-4,French-ECA,French-Free Play;",
+	"h2H9P2O[124:120],Coinage,USA-1,USA-2,USA-3,USA-4,USA-9,USA-10,USA-ECA,USA-Free Play,German-1,German-2,German-3,German-4,German-5,German-ECA,German-Free Play,French-1,French-2,French-3,French-4,French-11,French-12,French-ECA,French-Free Play;",
+	"h2h4P2O[122:120],Coinage,1,2,3,4,ECA,Free Play;",
+	"H4P2O[125],Coinage Source,CMOS,Dipswitch;",
+	"h2h4P2O[125],Coinage Source,CMOS,Dipswitch;",
+	"H4P2O[119],Counters,Two,One;",
+	"h2h4P2O[116:115],Counters,One 1/1,One Totalizing,Two 1/1;",
+	"h5P2O[114:113],Country,USA,French,German;",
+	"h2H7P2O[95],Head Size,Normal,Large;",
+	"h2h7P2O[117],Powerup Test,Off,On;",
+	"h2H8P2O[94],Realtime Clock,No,Yes;",
+	"P2T[12],Service Credit;",
+	"P2O[118],Test Switch,Off,On;",
+	"P2T[13],Tilt;",
+	"H2P2O[95],Violence,On,Off;",
+	"P2-;",
+	"P2O[9],Service Menu,Off,On;",
+	// Sound Options (P5; MK3 / UMK3 and Open Ice): Attract Sound (status bit 10, read at reset; the units are the MRA's,
+	// tools/attract_sound.py), then UMK3's Scorpion - Smoke Voice Fix (not on Plus: it has no patched program copy)
+	"P5O[10],Attract Sound,Default,Always On;",
+	"P5-;",
+	"P5-,Reset to Apply Changes;",
+	"H4H6P5-;",
+	"H4H6P5O[17],Scorpion - Smoke Voice Fix,Off,On;",
+	"H4H6P5-,  \"Get over here!\" and;",
+	"H4H6P5-,  \"Come here!\" cut off Fix;",
+	// MK3 / UMK3: Kombat Kodes (P3, opened from the Extras page: the links to P4 Fight and Messages, P6 Kombat Zone
+	// and, on UMK3 Plus, P7 Plus VS Kodes; then the Ultimate Kombat Kodes with their note and Clear Kombat Kode,
+	// which come after the other kodes in the string because a page lists its lines in file order and the kode
+	// lines are in KODE_BITS order, see tools/kombat_kodes.py)
 	"P3-;",
-	"P3P4,Fight;",
-	"P3P5,Round 1 Winner Battles;",
+	"P3P4,Fight and Messages;",
 	"H6P3P6,Kombat Zone;",
-	"P3P7,Messages;",
+	"h4H6P3P7,Plus VS Kodes;",
 	"P4-;",
 	"P4RI,Throwing Disabled 100-100;",
 	"P4RJ,Blocking Disabled 020-020;",
@@ -107,11 +158,12 @@ localparam CONF_STR = {
 	"H6P4r1,Explosive Kombat 227-227;",
 	"H6P4r2,Explosive No Throws 022-220;",
 	"P4r3,Galaga 642-468;",
-	"P5-;",
-	"P5r4,Motaro 969-141;",
-	"P5r5,Shao Kahn 033-564;",
-	"P5r6,Noob Saibot 769-342;",
-	"P5r7,Smoke 205-205;",
+	"P4-;",
+	"P4-,Round 1 Winner Battles;",
+	"P4r4,Motaro 969-141;",
+	"P4r5,Shao Kahn 033-564;",
+	"P4r6,Noob Saibot 769-342;",
+	"P4r7,Smoke 205-205;",
 	"P6-;",
 	"H6P6r8,Subway 880-088;",
 	"H6P6r9,Street 079-035;",
@@ -129,229 +181,179 @@ localparam CONF_STR = {
 	"H6P6rL,Jade's Desert 330-033;",
 	"H6P6rM,Scislac Busorez 933-933;",
 	"H6P6rN,Noob Saibot Dorfen 050-050;",
-	"P7-;",
-	"P7rO,Hold Flippers 987-666;",
-	"P7R[103],No Fear 282-282;",
-	"P7R[104],No Knowledge 123-926;",
-	"H6P7R[105],Revision 999-999;",
-	"H6P7R[106],MK Live Tour 550-550;",
-	"H6P7R[107],Rain Can Be Found 717-313;",
-	"H6P7R[108],Don't Jump At Me 448-844;",
-	"H6P7R[109],Skunky !! 122-221;",
-	"H6P7R[64],Whatcha Gun Do ? 004-400;",
+	"P4-;",
+	"P4-,Messages;",
+	"P4rO,Hold Flippers 987-666;",
+	"P4R[103],No Fear 282-282;",
+	"P4R[104],No Knowledge 123-926;",
+	"H6P4R[105],Revision 999-999;",
+	"H6P4R[106],MK Live Tour 550-550;",
+	"H6P4R[107],Rain Can Be Found 717-313;",
+	"H6P4R[108],Don't Jump At Me 448-844;",
+	"H6P4R[11],Skunky !! 122-221;",
+	"H6P4R[64],Whatcha Gun Do ? 004-400;",
 	"P3-;",
 	"P3-,Ultimate Kombat Kodes;",
-	"H6P3R[65], Mileena 22264-22264;",
-	"H6P3R[66], Ermac 12344-44321;",
-	"H6P3R[67], Classic Sub-Zero 81835-81835;",
+	"H4H6P3R[65], Mileena 22264-22264;",
+	"H4H6P3R[66], Ermac 12344-44321;",
+	"H4H6P3R[67], Classic Sub-Zero 81835-81835;",
+	"h4H6P3R[65], Chameleon 78737-87465;",
+	"h4H6P3R[66], Super Sub-Zero 53555-04552;",
+	"h4H6P3R[67], Triborg 82796-67984;",
 	"h6P3R[73], Smoke 10902-22234;",
-	// Move List / Finishing Moves: tools/finishing_moves.py --write prints these lines
-	"H6O[117:113],Move List,Off,Classic Sub-Zero,Cyrax,Ermac,Human Smoke,Jade,Jax,Kabal,Kano,Kitana,Kung Lao,Liu Kang,Mileena,Nightwolf,Reptile,Scorpion,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
-	"h6H2O[117:113],Move List,Off,Cyrax,Jax,Kabal,Kano,Kung Lao,Liu Kang,Nightwolf,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
-	"H2P9,Finishing Moves;",
+	"P3-;",
+	"P3-,Set at the next game over;",
+	"P3-,while the fighter is locked;",
+	"P3-;",
+	"P3R[92],Clear Kombat Kode;",
+	// UMK3 Plus: its 16 VS kodes, one button each, on a page of their own (P7): the bits are the ones the DIP lines
+	// it does not show (Counters, Coinage, Coinage Source, Bill Validator), 15, 109-112 and three more nothing there uses
+	"h4H6P7-;",
+	"h4H6P7-,Entered at the next VS screen;",
+	"h4H6P7R[15],Life Bars 123-123;",
+	"h4H6P7R[109],P1 Life Bar 123-100;",
+	"h4H6P7R[110],P2 Life Bar 100-123;",
+	"h4H6P7R[111],Suswerd Het II 220-022;",
+	"h4H6P7R[112],Hidden Portal 033-330;",
+	"h4H6P7R[119],Running Disabled 777-777;",
+	"h4H6P7R[120],No Blockjabs 123-321;",
+	"h4H6P7R[121],The Bank 222-888;",
+	"h4H6P7R[122],Super Uppercuts 121-212;",
+	"h4H6P7R[123],Fast Uppercuts 212-121;",
+	"h4H6P7R[124],Kolorful Kombat 414-259;",
+	"h4H6P7R[125],Bloody Kombat 021-483;",
+	"h4H6P7R[126],Bloody Kolorful 061-291;",
+	"h4H6P7R[93],Doge Kombat 696-969;",
+	"h4H6P7R[17],Kritical Kombat 072-179;",
+	"h4H6P7R[73],Randper Original 444-444;",
+	// Auto Finishing Moves (P9, opened from the Extras page): tools/finishing_moves.py --write writes these lines
 	"P9-;",
 	"h6P9O[72:68],Character,Cyrax,Jax,Kabal,Kano,Kung Lao,Liu Kang,Nightwolf,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
 	"H6P9O[72:68],Character,Classic Sub-Zero,Cyrax,Ermac,Human Smoke,Jade,Jax,Kabal,Kano,Kitana,Kung Lao,Liu Kang,Mileena,Nightwolf,Reptile,Scorpion,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
 	"P9-;",
-	"H0HBP9rP,Eye Laser LP BL BL HK;",
-	"H0HCh3P9rP,Kiss of Death B F D D RN;",
-	"H0HCH3P9rP,Kiss of Death D D D F LK;",
-	"H0HDh3P9rP,Arm Blades (BL) U D F U;",
-	"H0HDH3P9rP,Arm Blades (BL) D B U F D;",
-	"H0HEh3P9rP,Spirit Light (BL) U U B F, BL;",
-	"H0HEH3P9rP,Spirit Light D F F HK;",
-	"H0HFh3P9rP,Ice Breath B B D B RN;",
-	"H0HFH3P9rP,Ice Breath D F B HK;",
-	"H7HBP9rP,Taser F F F LK;",
-	"H7HCP9rP,Scream RN BL BL RN+BL;",
-	"H7HDh3P9rP,Compactor LP RN RN BL;",
-	"H7HDH3P9rP,Compactor B B B HK;",
-	"H7HEh3P9rP,Self-Destruct (BL) D D F U RN;",
-	"H7HEH3P9rP,Self-Destruct (BL) D B U F D RN;",
-	"H7HFP9rP,Tornado RN BL RN BL D;",
-	"H8HBh3P9rP,Head Inflation D D B F BL;",
-	"H8HBH3P9rP,Head Inflation B B F D BL;",
-	"H8HCh3P9rP,Ground Pound F D D F LP;",
-	"H8HCH3P9rP,Ground Pound F F F LP;",
-	"H8HDh3P9rP,Spike Bed (LP) D F F D;",
-	"H8HDH3P9rP,Spike Bed (LP) D F D F;",
-	"H8HEh3P9rP,Inferno F F D D LK;",
-	"H8HEH3P9rP,Inferno F F F B F LK;",
-	"H8HFh3P9rP,Earth Bomb (BL) U U F D;",
-	"H9HBP9rP,Fan Decap B D F F HK;",
-	"H9HCP9rP,Staff Shake (BL) U U D F, HP;",
-	"H9HDP9rP,Nail Spit B B B F LK;",
-	"H9HEP9rP,Hell Clones (BL) F F D U, RN;",
-	"H9HFP9rP,Head Snack B F D BL;",
-	"HAHBP9rP,TK Slam (BL) D U D D D, BL;",
-	"HAHCP9rP,Head Rip D D D F HP;",
-	"H0HBP9rQ,Skeleton Rip (LP) F D D F;",
-	"H0HCh3P9rQ,Bubble Crush (BL+RN) U U B D;",
-	"H0HDh3P9rQ,Giant Stomp RN BL RN RN LK;",
-	"H0HDH3P9rQ,Giant Stomp RN RN RN BL LK;",
-	"H0HEh3P9rQ,Axe Lightning (HP) B B D;",
-	"H0HEH3P9rQ,Axe Lightning B B B HP;",
-	"H0HFh3P9rQ,Freeze Shatter BL BL RN BL RN;",
-	"H0HFH3P9rQ,Freeze Shatter D F D F LP;",
-	"H7HBP9rQ,Time Bomb D F D F BL;",
-	"H7HCP9rQ,Hair Spin RN RN BL RN BL;",
-	"H7HDP9rQ,Flamethrower F F F B BL;",
-	"H7HEh3P9rQ,Helicopter (BL) D D U D HP;",
-	"H7HEH3P9rQ,Helicopter (BL) U U U D HP;",
-	"H7HFh3P9rQ,Hat Slice F F B D HP;",
-	"H7HFH3P9rQ,Hat Slice (RN) F F B HP;",
-	"H8HBP9rQ,Scary Face RN BL BL BL HK;",
-	"H8HCh3P9rQ,Skin Rip (HK) B F F;",
-	"H8HCH3P9rQ,Skin Rip (HK) F F F;",
-	"H8HDP9rQ,Soul Steal (LP) RN BL RN BL;",
-	"H8HEh3P9rQ,Arcade Drop (RN+BL) U D U U, BL+RN;",
-	"H8HEH3P9rQ,Arcade Drop (RN+BL) U U U U, BL+RN;",
-	"H8HFh3P9rQ,Bomb Swallow (BL+RN) D D F U;",
-	"H9HBP9rQ,Kiss of Death RN RN BL BL LK;",
-	"H9HCP9rQ,Staff Impale RN RN RN BL RN;",
-	"H9HDP9rQ,Bone Spit D F D F LP;",
-	"H9HEP9rQ,Toasty (BL) D D U, HK;",
-	"H9HFP9rQ,Acid Spit (BL) F F U U, HK;",
-	"HAhCP9rQ,Head Punch RN BL RN RN HK;",
-	"H0HBh3P9rR,Stage (BL) U U B LK;",
-	"hFH3P9rR,Stage F F F RN;",
-	"h8HFH3P9rR,Stage F F F RN;",
-	"H0HCh3P9rR,Stage F F D HP;",
-	"H0HDh3P9rR,Stage D F D LP;",
-	"H0HEh3P9rR,Stage RN RN BL;",
-	"H0HFh3P9rR,Stage B D F F HK;",
-	"H7HBh3P9rR,Stage (BL) F U U HK;",
-	"H7HCh3P9rR,Stage D D D LP;",
-	"H7HDh3P9rR,Stage RN RN RN D;",
-	"H7HEh3P9rR,Stage RN BL RN;",
-	"H7HFh3P9rR,Stage D D F F LK;",
-	"H8HBh3P9rR,Stage BL BL HK;",
-	"H8HCh3P9rR,Stage D F D F LP;",
-	"H8HDh3P9rR,Stage (BL) U U B LP;",
-	"H8HEh3P9rR,Stage RN BL BL LK;",
-	"H8HFh3P9rR,Stage F F D LK;",
-	"H9HBP9rR,Stage F D D LK;",
-	"H9HCP9rR,Stage B F D RN;",
-	"H9HDP9rR,Stage D D D LP;",
-	"H9HEP9rR,Stage (BL) F U U, LP;",
-	"HAHDP9rR,Stage (BL) F U U, LP;",
-	"H9HFP9rR,Stage BL RN BL BL;",
-	"HAHBP9rR,Stage RN RN RN RN LK;",
-	"HAHCP9rR,Stage F D F F HP;",
-	"H0HBP9rS,Animality (HP) BL BL BL;",
-	"H0HCP9rS,Animality (LP) B F D F;",
-	"H0HDP9rS,Animality (LP) F F D F;",
-	"H0HEh3P9rS,Animality F F D D;",
-	"H0HEH3P9rS,Animality D D D;",
-	"H0HFh3P9rS,Animality (BL) F U U;",
-	"H0HFH3P9rS,Animality (BL) U U U;",
-	"H7HBP9rS,Animality RN RN RN BL;",
-	"H7HCh3P9rS,Animality (BL) F F U, HP;",
-	"H7HCH3P9rS,Animality F F HP;",
-	"H7HDh3P9rS,Animality F F D U;",
-	"H7HDH3P9rS,Animality D D D U;",
-	"H7HEh3P9rS,Animality (BL) U U D D;",
-	"H7HFP9rS,Animality RN RN RN RN BL;",
-	"H8HBh3P9rS,Animality (HP) F F D F;",
-	"H8HCP9rS,Animality RN BL BL BL BL;",
-	"H8HDP9rS,Animality (HP) RN RN RN;",
-	"H8HEP9rS,Animality D D U;",
-	"H8HFH3P9rS,Animality D F F BL;",
-	"H9HBP9rS,Animality D D D D RN;",
-	"H9HCP9rS,Animality F D F F LK;",
-	"H9HDP9rS,Animality F D D F HK;",
-	"H9HEP9rS,Animality (BL) F U U, HK;",
-	"H9HFP9rS,Animality (BL) D D D U, HK;",
-	"H0HBh3P9rT,Friendship LK RN RN HK;",
-	"H0HCh3P9rT,Friendship B F B D+RN;",
-	"H0HDh3P9rT,Friendship LK RN RN LK;",
-	"H0HEh3P9rT,Friendship RN RN RN D;",
-	"H0HFh3P9rT,Friendship LK RN RN U;",
-	"H7HBh3P9rT,Friendship LP RN RN LP;",
-	"H7HCh3P9rT,Friendship RN RN RN RN RN U;",
-	"H7HDh3P9rT,Friendship RN RN RN RN D;",
-	"H7HEh3P9rT,Friendship RN RN RN U;",
-	"H7HFh3P9rT,Friendship RN LP RN LK;",
-	"H8HBh3P9rT,Friendship RN LK RN RN U;",
-	"H8HCh3P9rT,Friendship F F D F HP;",
-	"H8HDh3P9rT,Friendship LK RN RN D;",
-	"H8HEh3P9rT,Friendship RN RN RN+D;",
-	"H8HFh3P9rT,Friendship RN RN RN HK;",
-	"H9HBP9rT,Friendship D B F F LP;",
-	"H9HCP9rT,Friendship B D B B HK;",
-	"H9HDP9rT,Friendship D B F HP;",
-	"H9HEP9rT,Friendship B F F B LK;",
-	"H9HFP9rT,Friendship D F F B HK;",
-	"H0HBP9rU,Babality F F D D LK;",
-	"H0HCh3P9rU,Babality D D F LK;",
-	"H0HDh3P9rU,Babality D D D LK;",
-	"H0HEh3P9rU,Babality F B F B LP;",
-	"H0HFh3P9rU,Babality D B B HK;",
-	"H7HBh3P9rU,Babality D F F B HP;",
-	"H7HCh3P9rU,Babality RN RN RN U;",
-	"H7HDh3P9rU,Babality B D D D HK;",
-	"H7HEh3P9rU,Babality F F B HP;",
-	"H7HFh3P9rU,Babality D F F HP;",
-	"H8HBh3P9rU,Babality RN RN LK;",
-	"H8HCh3P9rU,Babality D D D B HK;",
-	"H8HDh3P9rU,Babality RN RN RN LK;",
-	"H8HEh3P9rU,Babality D D D HK;",
-	"H8HFh3P9rU,Babality D D B B HK;",
-	"H9HBP9rU,Babality F F D F HK;",
-	"H9HCP9rU,Babality D D F D HK;",
-	"H9HDP9rU,Babality D D F F HP;",
-	"H9HEP9rU,Babality D B B F HP;",
-	"HAHDP9rU,Babality D B B F HP;",
-	"H9HFP9rU,Babality F F B D LK;",
+	"H0HBP9rP,Eye Laser      Outside-half;",
+	"H0HCP9rP,Kiss of Death      Anywhere;",
+	"H0HDP9rP,Arm Blades            Close;",
+	"H0HEP9rP,Spirit Light          Close;",
+	"H0HFP9rP,Ice Breath     Outside-half;",
+	"H7HBP9rP,Taser           Full screen;",
+	"H7HCP9rP,Scream                Close;",
+	"H7HDP9rP,Compactor     Sweep-outside;",
+	"H7HEP9rP,Self-Destruct         Close;",
+	"H7HFP9rP,Tornado            Anywhere;",
+	"H8HBP9rP,Head Inflation   Sweep-half;",
+	"H8HCP9rP,Ground Pound          Close;",
+	"H8HDP9rP,Spike Bed             Close;",
+	"H8HEP9rP,Inferno            Anywhere;",
+	"H8HFh3P9rP,Earth Bomb     Half or full;",
+	"H9HBP9rP,Fan Decap             Close;",
+	"H9HCP9rP,Staff Shake           Close;",
+	"H9HDP9rP,Nail Spit      Half or full;",
+	"H9HEP9rP,Hell Clones           Close;",
+	"H9HFP9rP,Head Snack     Outside-half;",
+	"HAHBP9rP,TK Slam          Sweep-half;",
+	"HAHCP9rP,Head Rip              Close;",
+	"HAHDh4P9rP,Fatality       Outside-half;",
+	"H0HBP9rQ,Skeleton Rip          Close;",
+	"H0HCh3P9rQ,Bubble Crush   Half or full;",
+	"H0HDP9rQ,Giant Stomp    Half or full;",
+	"H0HEP9rQ,Axe Lightning  Outside-half;",
+	"H0HFP9rQ,Freeze Shatter        Close;",
+	"H7HBP9rQ,Time Bomb             Close;",
+	"H7HCP9rQ,Hair Spin     Close-outside;",
+	"H7HDP9rQ,Flamethrower    Half screen;",
+	"H7HEP9rQ,Helicopter         Anywhere;",
+	"H7HFP9rQ,Hat Slice       Close-sweep;",
+	"H8HBh3P9rQ,Scary Face            Close;",
+	"H8HBH3P9rQ,Scary Face         Anywhere;",
+	"H8HCP9rQ,Skin Rip              Close;",
+	"H8HDP9rQ,Soul Steal            Close;",
+	"H8HEP9rQ,Arcade Drop        Anywhere;",
+	"H8HFh3P9rQ,Bomb Swallow  Sweep-outside;",
+	"H9HBP9rQ,Kiss of Death         Close;",
+	"H9HCP9rQ,Staff Impale          Close;",
+	"H9HDP9rQ,Bone Spit             Close;",
+	"H9HEP9rQ,Toasty         Outside-half;",
+	"H9HFP9rQ,Acid Spit             Sweep;",
+	"HAhCP9rQ,Head Punch            Close;",
+	"HAHCh4P9rQ,Fatality              Close;",
+	"hFP9rR,Stage Fatality        Close;",
+	"h8HFP9rR,Stage Fatality        Close;",
+	"H8HFh3P9rR,Stage Fatality        Close;",
+	"H0hEh3P9rT,Friendship         Anywhere;",
+	"H7hDh3P9rT,Friendship         Anywhere;",
+	"H8hFh3P9rT,Friendship         Anywhere;",
+	"H0HEh3P9rT,Friendship       Past sweep;",
+	"H7HDh3P9rT,Friendship     Half or full;",
+	"H8HFh3P9rT,Friendship     Half or full;",
+	"H9hEhFP9rT,Friendship         Anywhere;",
+	"H9HEP9rT,Friendship      Close-sweep;",
+	"H9HFP9rT,Friendship      Close-sweep;",
+	"HAHBh4P9rT,Friendship       Past sweep;",
+	"HAHCh4P9rT,Friendship      Close-sweep;",
+	"HAHDh4P9rT,Friendship         Anywhere;",
+	"H9P9rU,Babality           Anywhere;",
+	"H0HBP9rU,Babality           Anywhere;",
+	"HAHDP9rU,Babality           Anywhere;",
+	"h9hAhBh3P9rU,Babality           Anywhere;",
+	"H7HBh3P9rU,Babality           Anywhere;",
+	"H8HBh3P9rU,Babality           Anywhere;",
+	"HAhDh4P9rU,Babality           Anywhere;",
+	"hEP9rV,Mercy            Past sweep;",
+	"h7HEP9rV,Mercy            Past sweep;",
+	"H7HEh3P9rV,Mercy            Past sweep;",
+	"H0P9rS,Animality             Close;",
+	"H9hBP9rS,Animality             Close;",
+	"H7HDP9rS,Animality             Close;",
+	"H7HFP9rS,Animality             Close;",
+	"H8HCP9rS,Animality             Close;",
+	"H7HBP9rS,Animality             Sweep;",
+	"H7HCP9rS,Animality          Anywhere;",
+	"H7HEh3P9rS,Animality             Close;",
+	"H8HBh3P9rS,Animality             Close;",
+	"H8HDP9rS,Animality     Sweep-outside;",
+	"H8HEP9rS,Animality     Sweep-outside;",
+	"H8HFH3P9rS,Animality        Past sweep;",
+	"H9HBP9rS,Animality       Close-sweep;",
+	"HAHBh4P9rS,Animality             Close;",
 	"P9-;",
-	"hEP9rV,Mercy (RN) D D;",
-	"h7HEP9rV,Mercy (RN) D D;",
-	"H7HEh3P9rV,Mercy (RN) D D;",
-	// NBA Hangtime, Maximum Hangtime / Open Ice: Secret Codes
-	"h2H3O[93:92],Secret Codes,Off,Page 1,Page 2;",
-	"h2H7O[112:110],Secret Codes,Off,Secret Players 1,Secret Players 2,Secret Players 3,Tonight's Game,Face-off;",
-	"H2-;",
-	"h2HA-;",
-	// DIP Switches (P2), every game: one list in alphabetical order, each game's lines shown (see DSW)
-	"P2,DIP Switches;",
-	"P2-;",
-	"H2P2O[127],Attract Sound,On,Off;",
-	"h2H7P2O[127],Attract Sound,On,Off;",
-	"H5P2O[126],Bill Validator,Off,On;",
-	"H2P2O[94],Blood,On,Off;",
-	"h2HAP2O[94],Cabinet,2-player,4-player;",
-	"H2P2O[124:120],Coinage,USA-1,USA-2,USA-3,USA-4,USA-ECA,USA-Free Play,German-1,German-2,German-3,German-4,German-5,German-ECA,German-Free Play,French-1,French-2,French-3,French-4,French-ECA,French-Free Play;",
-	"h2H9P2O[124:120],Coinage,USA-1,USA-2,USA-3,USA-4,USA-9,USA-10,USA-ECA,USA-Free Play,German-1,German-2,German-3,German-4,German-5,German-ECA,German-Free Play,French-1,French-2,French-3,French-4,French-11,French-12,French-ECA,French-Free Play;",
-	"h4P2O[122:120],Coinage,1,2,3,4,ECA,Free Play;",
-	"P2O[125],Coinage Source,CMOS,Dipswitch;",
-	"H4P2O[119],Counters,Two,One;",
-	"h4P2O[116:115],Counters,One 1/1,One Totalizing,Two 1/1;",
-	"h5P2O[114:113],Country,USA,French,German;",
-	"h2H7P2O[95],Head Size,Normal,Large;",
-	"h2h7P2O[117],Powerup Test,Off,On;",
-	"h2H8P2O[94],Realtime Clock,No,Yes;",
-	"P2T[12],Service Credit;",
-	"P2O[118],Test Switch,Off,On;",
-	"P2T[13],Tilt;",
-	"H2P2O[95],Violence,On,Off;",
-	// Secret Menu (MK3, UMK3: P8) / Secret Midway Menu (Hangtimes: back to Off once entered)
-	"H2P8,Secret Menu;",
+	"P9R[91],Clear the set move;",
+	"hFH3P9-;",
+	"h8HFH3P9-;",
+	"HAhBP9-;",
+	"H8HFP9-;",
+	"HAHBH4P9-;",
+	"P9-,Select a finishing move;",
+	"P9-,and move to the;",
+	"P9-,required distance;",
+	// Extras (P8, every game): the lines of each game in alphabetical order. MK3 / UMK3: Auto Finishing Moves (P9),
+	// Cheats (not on a set with no cheats), Fixed AI Difficulty (status bits 116-113; the board holds the CPU level,
+	// rtl/midway_wunit.sv), Kombat Kodes (P3), Move List, Open EJB Menu. Open Ice, WWF, NBA Hangtime, Maximum Hangtime:
+	// Cheats, Fixed AI Difficulty (status bits 72-68; the MRA's call sites, rtl/wunit_cheat.sv; hidden without sites),
+	// Secret Code List (Hangtimes bit 92, Open Ice bit 110: Off / On; the window stays up until it is turned Off and
+	// left and right turn its pages), Midway Menu (Hangtimes: a trigger on bit 16, like Open EJB Menu). Rampage: Cheats.
 	"P8-;",
-	"P8R[16],Open EJB Menu (Attract Mode);",
-	"P8-,  Hidden Alternate Test Menu;",
-	"H6P8-;",
-	"H6P8O[17],Scorpion - Smoke Voice Fix,Off,On;",
-	"H6P8-,  \"Get over here!\" and;",
-	"H6P8-,  \"Come here!\" cut off Fix;",
-	"h2H3O[16],Secret Midway Menu,Off,On;",
-	"O[9],Service Mode,Off,On;",
+	"H2P8P9,Auto Finishing Moves;",
+	"H2H4P8C,Cheats;",
+	"h2HCP8C,Cheats;",
+	"H2P8O[116:113],Fixed AI Difficulty,Off,0,1,2,3,4,5,6,7,8,9;",
+	"h2H7HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5,6,7,8,9,10;",
+	"h2H8HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5,6,7,8,9,10;",
+	"h5HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5;",
+	"H2P8P3,Kombat Kodes;",
+	"H2P8O[117],Move List,Off,On;",
+	"H2P8R[16],Open EJB Menu (Attract Mode);",
+	"H2P8-,  Hidden Alternate Test Menu;",
+	"h2H3P8O[92],Secret Code List,Off,On;",
+	"h2H7P8O[110],Secret Code List,Off,On;",
+	"h2H3P8R[16],Midway Menu;",
 	"O[8],Pause when OSD is Open,On,Off;",
 	"-;",
 	"T[0],Reset;",
 	"R[0],Reset and close OSD;",
 	"J1,B1,B2,B3,B4,B5,B6,Start,Coin,Test,Pause;",
 	"jn,A,B,X,Y,L,R,Start,Select,,;",
-	"I,Kode set for next VS screen,Kode set for next game over,Kombat Kode entered,Only during FINISH HIM,The winner is another fighter,Finishing move entered,Finishing moves need this release's MRA,The winner has no such move;",
+	"I,Kode set for next VS screen,Kode set for next game over,Kombat Kode entered,FINISH HIM is over: the move\nstays set,Not this fighter's FINISH HIM:\nthe move waits for a later one,Finishing move entered,Finishing moves need this release's MRA,The winner has no such move,The game did not take the move,Too close: step back,Too far: step closer,Finishing move set: it plays\nat the winner's FINISH HIM,Set finishing move cleared,Mercy is only in round 3:\nthe move waits for a later one,Kombat Kode cleared,No Kombat Kode was waiting;",
 	"V,v",`BUILD_DATE
 };
 
@@ -363,15 +365,21 @@ wire  [7:0] kode_info;
 wire        fin_info_req;            // the finishing move player's
 wire  [7:0] fin_info;
 wire [15:0] fin_menu;                // and its menu mask bits
-reg         is_hangtime;             // NBA Hangtime / Maximum Hangtime: Secret Midway Menu
-reg         is_openice;              // 2 On 2 Open Ice Challenge: its Secret Codes line
+reg         is_hangtime;             // NBA Hangtime / Maximum Hangtime: Midway Menu, Secret Code List
+reg         is_openice;              // 2 On 2 Open Ice Challenge: its Secret Code List line
 reg         is_wwf;                  // WWF WrestleMania
 reg         is_rampage;              // Rampage World Tour
+reg         dif_have;                // the MRA names call sites of the game's difficulty (the Fixed AI Difficulty option shows)
 reg         alt_present;             // the MRA brought a patched program copy (UMK3)
-reg         smm_clear;               // set the Secret Midway Menu option back to Off
+reg         plus_clr;                // one clock when a UMK3 Plus set has loaded: clears the bits below
+// UMK3 Plus's VS kodes' buttons (status bits 15, 109-112, 119-126, 93, 17, 73): the dead settings an
+// older build saved there are cleared once, so that a stale 1 cannot hide a button's first press
+localparam [127:0] PLUS_VS_MASK = (128'd1 << 15) | (128'hF << 109) | (128'hFF << 119) | (128'd1 << 93) |
+                                  (128'd1 << 17) | (128'd1 << 73);
 
 wire        forced_scandoubler;
 wire        direct_video;
+wire        vm_tog;                 // toggles when the frame rate crosses 55 Hz: MiSTer measures again (see "Y/C")
 wire  [1:0] buttons;
 wire [127:0] status;
 wire [10:0] ps2_key;
@@ -398,25 +406,29 @@ hps_io #(.CONF_STR(CONF_STR), .CONF_STR_BRAM(1), .WIDE(1)) hps_io
 
 	.forced_scandoubler  (forced_scandoubler),
 	.direct_video        (direct_video),
+	.new_vmode           (vm_tog),
 
 	.buttons             (buttons),
 	.status              (status),
 	.info_req            (kode_info_req | fin_info_req),
 	.info                (fin_info_req ? fin_info : kode_info),
 
-	// the Secret Midway Menu option goes back to Off once its code starts
-	.status_in           (status & ~(128'd1 << 16)),
-	.status_set          (smm_clear),
+	// no option is written back to the OSD (the Midway Menu is a trigger now)
+	.status_in           (status & ~PLUS_VS_MASK),
+	.status_set          (plus_clr),
 
 	// bits (set: an H line hides): 1 CRT Adjust off, 2 not MK3 / UMK3 (H2:
-	// their lines, h2: the other games'), 4 WWF or a Hangtime, 5 a
-	// Hangtime, 6 not UMK3 (4 and 5 are 0 on MK3 / UMK3). Bits 0, 3 and
+	// their lines, h2: the other games'), 4 WWF or a Hangtime, on MK3 / UMK3
+	// UMK3 Plus (its own Kombat Kodes, no Cheats item; the lines that use 4
+	// for the other games carry h2 or H2 as well), 5 a
+	// Hangtime, 6 not UMK3 (5 is 0 on MK3 / UMK3). Bits 0, 3 and
 	// 7-15 are on MK3 / UMK3 the finishing moves' (character, MK3 1.x
 	// table; their lines are on the MK-only page P9), on the other games 3
 	// not a Hangtime, 7 not Open Ice, 8 not WWF, 9 not Open Ice or Rampage,
-	// A (10) not a Hangtime or Open Ice
-	.status_menumask     (is_mk ? {fin_menu[15:7], ~is_umk3, 1'b0, 1'b0, fin_menu[3], 1'b0, ~status[101], fin_menu[0]} :
-	                              {5'b11111, ~(is_hangtime | is_openice), ~(is_openice | is_rampage), ~is_wwf, ~is_openice,
+	// A (10) not a Hangtime or Open Ice, B (11) no Fixed AI Difficulty call
+	// sites in the MRA, C (12) the MRA has no cheats (no Cheats line)
+	.status_menumask     (is_mk ? {fin_menu[15:7], ~is_umk3, 1'b0, cfg_plus, fin_menu[3], 1'b0, ~status[101], fin_menu[0]} :
+	                              {3'b111, cfg_nocheat, ~dif_have, ~(is_hangtime | is_openice), ~(is_openice | is_rampage), ~is_wwf, ~is_openice,
 	                               1'b1, is_hangtime, is_wwf | is_hangtime, ~is_hangtime, 1'b1, ~status[101], 1'b1}),
 
 	.ps2_key             (ps2_key),
@@ -460,10 +472,12 @@ reg  rom_was_dl;
 
 // The NVRAM file follows the ROMs in a separate transfer. Hold the board in
 // reset for half a second after any download so the game never boots on an
-// empty CMOS that is about to be replaced.
+// empty CMOS that is about to be replaced. The Cheats menu's transfers (index
+// 255, one at every switch of a cheat) are not downloads of that kind: the
+// game keeps running.
 reg  [25:0] boot_hold;
 always @(posedge clk_sys) begin
-	if (ioctl_download)
+	if (ioctl_download && ioctl_index != 16'd255)
 		boot_hold <= 26'd48_000_000;
 	else if (boot_hold != 26'd0)
 		boot_hold <= boot_hold - 26'd1;
@@ -479,6 +493,11 @@ wire reset_in = RESET | status[0] | buttons[1] | rom_download | ~rom_loaded | (b
 reg  reset = 1'b1;
 always @(posedge clk_sys) reset <= reset_in;
 
+// Sound Options: Attract Sound (Always On) is read while the core is in reset, so a change
+// applies at the next reset (the OSD says "Reset to Apply Changes")
+reg at_on = 1'b0;
+always @(posedge clk_sys) if (reset) at_on <= status[10];
+
 //////////////////////////////////////////////////////////////////
 // Game configuration
 //
@@ -491,8 +510,15 @@ always @(posedge clk_sys) reset <= reset_in;
 // table on MK3 / UMK3 (rtl/wunit_finish.sv: 0 none, 1 UMK3 / MK3 2.x, 2
 // MK3 1.x) and on the Hangtimes the secret player variant
 // (tools/hangtime_secrets.py: 0 none, 1 NBA Hangtime, 2-4 Maximum
-// Hangtime L1.03, L1.0 / M1.0, L0.9), byte 15 0. Older MRAs end at byte 9,
-// 11 or 13.
+// Hangtime L1.03, L1.0 / M1.0, L0.9). Bytes 15-1055 are the MK3 / UMK3
+// direct finishers (rtl/wunit_finish.sv, tools/finishing_moves.py): byte 15
+// flags (bit 0 the sites below are valid, bit 1 the set's moves are direct
+// finishers only: its sequences are not the table's), bytes 16-31 0, then
+// 256 sites at bytes 32 on, 4 bytes each by character * 8 + move slot: a
+// 16-bit little endian word (the low 16 bits of the word address of the
+// move's table entry's frame limit in the program ROM), then one in which
+// bit 15 says there is a site and bits 2-0 are the address's bits 18-16.
+// Older MRAs end at byte 9, 11, 13 or 15.
 //////////////////////////////////////////////////////////////////
 
 localparam G_MK3      = 3'd0;    // Mortal Kombat 3
@@ -540,11 +566,42 @@ end
 // each ROM download, as MAME starts with it zeroed.
 //////////////////////////////////////////////////////////////////
 
-reg   [7:0] cfg [0:15];              // the configuration bytes as they arrive
+reg   [7:0] cfg [0:39];              // the configuration bytes as they arrive
 reg  [15:0] cfg_alt;                 // patched program copy, 8 KB units (0: none)
 reg  [15:0] cfg_kstate;              // the game's state variable, word in main RAM (0: none)
+reg  [15:0] cfg_lvl;                 // the CPU opponent's level word, word in main RAM (0: none; MK3, UMK3)
 reg   [1:0] cfg_fin;                 // the finishing moves' table (0: none)
 reg   [2:0] cfg_ht;                  // the Hangtimes' secret player variant (0: none)
+reg         cfg_fd_on;               // the MRA has direct finisher sites
+reg         cfg_fd_only;             // ... and the moves are not to be typed
+reg         cfg_fd_gate;             // ... and the moves' distance windows hold (the core refuses outside them)
+reg         cfg_plus_d;
+reg         cfg_plus;                // UMK3 Plus (MRA config byte 15 bit 3): the Move List has pages of its own (25 fighters), the
+                                     // Ultimate Kombat Kodes are its own three, and there is no Cheats item (menu mask bit 4)
+reg         cfg_nocheat;             // the MRA has no <cheats> (MRA config byte 15 bit 4: UMK3 Plus, WWF proto 2.01): no Cheats line
+                                     // (menu mask bit 12 on the games that are not MK3 / UMK3; on those only Plus has none)
+reg  [18:0] cfg_at_a0, cfg_at_a1;    // the attract sound's lowering: its two words in the program ROM (MK3, UMK3, Open Ice)
+reg  [15:0] cfg_at_w0, cfg_at_w1;    // ... and the words they become (0: no unit)
+reg  [75:0] cfg_dif_a;               // Fixed AI Difficulty (Open Ice, WWF, the Hangtimes): four call sites in the program ROM, 19 bits each (0: none)
+
+// the direct finisher sites (config bytes 32 on): the low 16 bits of a
+// move's frame limit word address, and {site present, address bits 18-16}
+wire [26:0] fd_off = ioctl_addr - 27'd32;
+wire        fd_wr  = ioctl_wr && ioctl_index == 16'd1 && ioctl_addr >= 27'd32 && fd_off < 27'd1024;
+wire  [7:0] fd_a;                    // the finishing move player's pick: character * 8 + slot
+reg  [15:0] fd_lo [0:255];
+reg   [3:0] fd_hi [0:255];
+reg  [15:0] fd_ql;
+reg   [3:0] fd_qh;
+
+always @(posedge clk_sys) begin
+	if (fd_wr) begin
+		if (!fd_off[1]) fd_lo[fd_off[9:2]] <= ioctl_dout[15:0];
+		else            fd_hi[fd_off[9:2]] <= {ioctl_dout[15], ioctl_dout[2:0]};
+	end
+	fd_ql <= fd_lo[fd_a];
+	fd_qh <= fd_hi[fd_a];
+end
 
 always @(posedge clk_sys) begin
 	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr == 27'd0) begin
@@ -555,18 +612,63 @@ always @(posedge clk_sys) begin
 		cfg[13] <= 8'd0;
 		cfg[14] <= 8'd0;
 		cfg[15] <= 8'd0;
+		cfg[16] <= 8'd0;
+		cfg[17] <= 8'd0;
+		cfg[18] <= 8'd0;
+		cfg[19] <= 8'd0;
+		cfg[20] <= 8'd0;
+		cfg[21] <= 8'd0;
+		cfg[22] <= 8'd0;
+		cfg[23] <= 8'd0;
+		cfg[24] <= 8'd0;
+		cfg[25] <= 8'd0;
+		cfg[26] <= 8'd0;
+		cfg[27] <= 8'd0;
+		cfg[28] <= 8'd0;
+		cfg[29] <= 8'd0;
+		cfg[30] <= 8'd0;
+		cfg[31] <= 8'd0;
+		cfg[32] <= 8'd0;
+		cfg[33] <= 8'd0;
+		cfg[34] <= 8'd0;
+		cfg[35] <= 8'd0;
+		cfg[36] <= 8'd0;
+		cfg[37] <= 8'd0;
+		cfg[38] <= 8'd0;
+		cfg[39] <= 8'd0;
 	end
-	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr < 27'd16) begin
-		cfg[ioctl_addr[3:0]]         <= ioctl_dout[7:0];
-		cfg[ioctl_addr[3:0] + 4'd1]  <= ioctl_dout[15:8];
+	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr < 27'd40) begin
+		cfg[ioctl_addr[5:0]]         <= ioctl_dout[7:0];
+		cfg[ioctl_addr[5:0] + 6'd1]  <= ioctl_dout[15:8];
 	end
 
 	game_id   <= cfg[0][2:0];
 	gfx_slots <= {cfg[8], cfg[7], cfg[6], cfg[5], cfg[4], cfg[3], cfg[2], cfg[1]};
 	cfg_alt   <= {cfg[11], cfg[10]};
 	cfg_kstate <= {cfg[13], cfg[12]};
+	cfg_lvl   <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg[17], cfg[16]} : 16'd0;
 	cfg_fin   <= (cfg[0][2:0] != G_MK3 && cfg[0][2:0] != G_UMK3) || cfg[14] > 8'd2 ? 2'd0 : cfg[14][1:0];
 	cfg_ht    <= cfg[0][2:0] != G_NBAHANGT || cfg[14] > 8'd4 ? 3'd0 : cfg[14][2:0];
+	cfg_fd_on   <= cfg[15][0];
+	cfg_fd_only <= cfg[15][1];
+	cfg_fd_gate <= cfg[15][2];
+	cfg_plus    <= cfg[0][2:0] == G_UMK3 && cfg[15][3];
+	cfg_plus_d  <= cfg_plus;
+	plus_clr    <= cfg_plus & ~cfg_plus_d;
+	cfg_nocheat <= cfg[15][4];
+	// config bytes 18-27: two units of five bytes, the word's index in the
+	// program ROM (three bytes, low first) and the word it becomes (two)
+	cfg_at_a0 <= {cfg[20][2:0], cfg[19], cfg[18]};
+	cfg_at_w0 <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3 || cfg[0][2:0] == G_OPENICE) ? {cfg[22], cfg[21]} : 16'd0;
+	cfg_at_a1 <= {cfg[25][2:0], cfg[24], cfg[23]};
+	cfg_at_w1 <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3 || cfg[0][2:0] == G_OPENICE) ? {cfg[27], cfg[26]} : 16'd0;
+	// config bytes 28-39 on Open Ice, WWF and the Hangtimes: four sites of three
+	// bytes, the index in the program ROM of a CALLA that reads the difficulty
+	// (on MK3 and UMK3 they are the finisher sites' first bytes: not used)
+	cfg_dif_a <= (cfg[0][2:0] == G_OPENICE || cfg[0][2:0] == G_WWF || cfg[0][2:0] == G_NBAHANGT) ?
+	             {cfg[39][2:0], cfg[38], cfg[37], cfg[36][2:0], cfg[35], cfg[34],
+	              cfg[33][2:0], cfg[32], cfg[31], cfg[30][2:0], cfg[29], cfg[28]} : 76'd0;
+	dif_have  <= (cfg_dif_a != 76'd0);
 end
 
 reg  [24:1] sd_wr_addr;
@@ -746,10 +848,28 @@ always @(posedge clk_sys) begin
 	else if ((sys0[3] | sys1[3]) & ~pause_btn_d) pause_toggle <= ~pause_toggle;
 end
 
-// the Move List and Secret Codes windows (see Video) hold the game too
-wire [4:0] ml_sel = status[117:113];      // Move List: 0 off, else the OSD's character + 1
-wire movelist_on = is_mk && ml_sel != 5'd0 && ml_sel <= (is_umk3 ? 5'd23 : 5'd15);
-wire secrets_on  = ((status[93:92] != 2'd0) & is_hangtime) | ((status[112:110] != 3'd0) & is_openice);
+// the Move List and Secret Code List windows (see Video) hold the game too
+wire movelist_on = is_mk && status[117];  // OSD Move List: Off / On
+
+// OSD Fixed AI Difficulty (MK3 / UMK3; status bits 116-113: Off, 0 to 9): the
+// board stores the chosen level in the game's CPU level word (config bytes
+// 16-17). It is off while a test menu is selected: the Test button or
+// Service Mode, or the Test Switch DIP (the test menu's RAM test writes
+// patterns over the word).
+wire       lvl_pick = (status[116:113] != 4'd0) && (status[116:113] <= 4'd10);
+wire       lvl_on   = is_mk && lvl_pick && (cfg_lvl != 16'd0) && !test_sw && !status[118];
+wire [3:0] lvl_val  = status[116:113] - 4'd1;
+
+// OSD Fixed AI Difficulty (Open Ice, WWF, NBA Hangtime, Maximum Hangtime;
+// status bits 72-68, the MK3 / UMK3 Character option's: Off, then the game's
+// own scale, 1 to 10 or the Hangtimes' 1 to 5): the board gives the game that
+// level where it reads its difficulty adjustment, at the call sites the MRA
+// names (config bytes 28-39). Off in a test menu, as the MK3 / UMK3 option is.
+wire [4:0] dif_pick = status[72:68];
+wire       dif_ok   = (dif_pick != 5'd0) && (is_hangtime ? dif_pick <= 5'd5 : dif_pick <= 5'd10);
+wire       dif_on   = !is_mk && dif_ok && dif_have && !test_sw && !status[118];
+wire [3:0] dif_val  = dif_pick[3:0];
+wire secrets_on  = (status[92] & is_hangtime) | (status[110] & is_openice);  // OSD Secret Code List: Off / On
 reg  window_on;                           // either window is up (registered: see Video)
 wire pause = pause_toggle | (OSD_STATUS & ~status[8]) | window_on;
 
@@ -767,7 +887,7 @@ wire pause = pause_toggle | (OSD_STATUS & ~status[8]) | window_on;
 //   124-120 Coinage (each game's list, MAME's order)  125 Coinage Source
 //   126 Bill Validator   127 Attract Sound         117 Powerup Test
 //   94 Blood / Cabinet / Realtime Clock            95 Violence / Head Size
-//   114-113 Country (Hangtimes; MK3 / UMK3 use 117-113 for the Move List)
+//   114-113 Country (Hangtimes; MK3 / UMK3 use 117 for the Move List)
 //////////////////////////////////////////////////////////////////
 
 reg  [4:0] mk_coin;                  // MK3 / UMK3: USA-1 ... French-Free Play
@@ -808,9 +928,16 @@ wire [1:0] counters3 = 2'd3 - status[116:115];     // One 1/1, One Totalizing, T
 wire [1:0] country   = 2'd3 - status[114:113];     // USA, French, German: 3, 2, 1
 
 //                    15 Violence  14 Blood     13    12 Attract    11    10 Bill        9 Powerup 8
-wire [15:0] mk_dsw = {~status[95], ~status[94], 1'b1, ~status[127], 1'b1, ~status[126], 1'b0,     1'b1,
-                      status[125], mk_coin, status[119], ~status[118]};
-//                    7 Source     6-2 Coinage  1 Counters   0 Test Switch
+// UMK3 Plus has no Counters, Coinage, Coinage Source or Bill Validator lines: those
+// bits are its VS kodes' buttons (see Kombat Kodes), and the game gets MAME's defaults
+// (Two counters, USA-1, CMOS coinage, Bill Validator Off; its service menu has the pricing)
+wire       mk_cnt  = ~cfg_plus & status[119];
+wire [4:0] mk_cn   = cfg_plus ? 5'd31 : mk_coin;
+wire       mk_src  = ~cfg_plus & status[125];
+wire       mk_bill = ~cfg_plus & status[126];
+wire [15:0] mk_dsw = {~status[95], ~status[94], 1'b1, ~status[127], 1'b1, ~mk_bill,    1'b0,     1'b1,
+                      mk_src, mk_cn, mk_cnt, ~status[118]};
+//                    7 Source  6-2 Coinage  1 Counters  0 Test Switch
 
 //                     15 Source    14-12 Coinage 11-10 Country 9-8 Counters 7     6 Bill        5-4
 wire [15:0] wwf_dsw = {status[125], coin6,        2'd3,         counters3,   1'b1, ~status[126], 2'b11,
@@ -894,9 +1021,9 @@ end
 //////////////////////////////////////////////////////////////////
 // Hidden menus and cut content
 //
-// "Open EJB Menu" (MK3, UMK3: on the Secret Menu page, P8) and "Secret
-// Midway Menu" (NBA Hangtime, Maximum Hangtime: Off / On, back to Off once
-// started) enter the game's own button code for its hidden menu
+// "Open EJB Menu" (MK3, UMK3) and "Midway Menu" (NBA Hangtime, Maximum
+// Hangtime), both on the Extras page (P8) and both triggers (R[16]: the OSD
+// closes), enter the game's own button code for its hidden menu
 // (rtl/wunit_macro.sv lists the codes); the buttons are pressed on IN0 on
 // top of the controls. They share status bit 16; only the game's own line
 // is shown.
@@ -914,6 +1041,7 @@ end
 //////////////////////////////////////////////////////////////////
 
 reg         prog_alt;                // running the patched program copy
+wire        st_alt = status[17] & ~cfg_plus;   // the Scorpion fix option (not on Plus: its bit is a VS kode's button)
 reg         opt_d;
 reg         code_d;
 wire [15:0] macro_press;
@@ -927,14 +1055,11 @@ always @(posedge clk_sys) begin
 	alt_present <= (cfg_alt != 16'd0);
 
 	if (reset)
-		prog_alt <= status[17] & alt_present;
+		prog_alt <= st_alt & alt_present;
 
-	opt_d  <= status[17];
+	opt_d  <= st_alt;
 	code_d <= status[16];
-	// on the Hangtimes "Secret Midway Menu" is an Off / On option: once On
-	// has started the code, the option is set back to Off
-	smm_clear <= is_hangtime & status[16] & ~code_d;
-	if (alt_present && (status[17] != opt_d))
+	if (alt_present && (st_alt != opt_d))
 		opt_rst <= 8'hFF;
 	else if (opt_rst != 8'd0)
 		opt_rst <= opt_rst - 8'd1;
@@ -954,24 +1079,40 @@ wunit_macro macro
 //////////////////////////////////////////////////////////////////
 // Kombat Kodes (MK3, UMK3)
 //
-// The "Kombat Kodes" page (P3) links to four category pages (Fight, Round
-// 1 Winner Battles, Kombat Zone, Messages: P4-P7; the OSD has one level of
-// pages, so Back from a category goes to the main menu) and lists the
-// Ultimate Kombat Kodes itself (the OSD has nine pages). The kodes are the
+// The "Kombat Kodes" page (P3) links to pages (Fight and Messages, Kombat
+// Zone, and on UMK3 Plus Plus VS Kodes: P4, P6, P7; the OSD has one level of
+// pages, so Back from one goes to the main menu, and nine pages in all: the
+// Round 1 Winner Battles and the Messages kodes are headed sections of the
+// Fight page, P4, to leave P7 free for UMK3 Plus's VS kodes), lists the
+// Ultimate Kombat Kodes itself, under a heading, and has the Clear Kombat
+// Kode line. The kodes are the
 // ones the game's program ROM has (the UMK3-only lines and pages hidden on
 // MK3, MK3's Smoke kode on UMK3), each a trigger on status bits 18-56,
-// 103-109, 64-67, then 73, in order (tools/kombat_kodes.py KODE_BITS: 57-63
-// went to the finishing moves, 68-72 were taken). A pick is entered by the player (rtl/wunit_kodes.sv) at the
-// next screen that takes it: the VS screen of a two-player fight, or, for
-// an Ultimate Kombat Kode, the game over screen. It finds those by
+// 103-108, 11, 64-67, then 73, in order (tools/kombat_kodes.py KODE_BITS: 57-63
+// went to the finishing moves, 68-72 were taken).
+// Clear Kombat Kode is one more trigger, on status bit 92 (free on every MK3
+// / UMK3 set; the Hangtimes' Secret Code List uses it on theirs): it drops the
+// kode that is waiting for its screen or being entered.
+// UMK3 Plus has 15 more VS kodes of its own, and 444-444, which is the original
+// Randper Kombat there (460-460 includes Noob Saibot and Rain): 16 triggers, one
+// each, on the Plus VS Kodes page (P7), for the player's kodes 51-66. Their status
+// bits are the ones nothing else on Plus uses (rtl/wunit_kodesel.sv, tools/kombat_kodes.py
+// PLUS_BITS): 15, 109-112 (Open Ice's Secret Code List uses 110 on its own game),
+// 119-126 (the DIP lines Plus does not have: Counters, Coinage, Coinage Source,
+// Bill Validator, which the game gets MAME's defaults for, see DSW), 93, 17 (the
+// Scorpion fix, a stock UMK3 option: see st_alt) and 73 (MK3's Smoke kode). They
+// count only on a Plus set, and a Plus set clears them once when it loads
+// (PLUS_VS_MASK), as an older build saved DIP values there. A kode is entered by
+// the player (rtl/wunit_kodes.sv) at the next screen that takes it: the VS screen
+// of a two-player fight, or, for an Ultimate Kombat Kode, the game over screen. It finds those by
 // the game's state variable, whose main RAM word the MRA gives (config
 // bytes 12-13). An OSD message says the kode is waiting, then entered.
 //////////////////////////////////////////////////////////////////
 
-wire [50:0] kode_bits = {status[73], status[67:64], status[109:103], status[56:18]};
-reg  [50:0] kode_bits_d;
-reg         kode_sel;
-reg   [5:0] kode_idx;
+reg         kode_clr_d;
+reg         kode_clr;                // Clear Kombat Kode (status bit 92), one clock
+wire        kode_sel;                // a kode was picked: one clock
+wire  [6:0] kode_idx;                // which (rtl/wunit_kodesel.sv: the status bits' order)
 wire [15:0] kode_press0, kode_press1;
 
 wire        ram_wr;                  // main RAM writes from the board
@@ -980,21 +1121,24 @@ wire [15:0] ram_wd;
 reg         kstate_wr;               // one of them was to the state variable
 reg  [15:0] kstate_val;
 
-integer ki;
 always @(posedge clk_sys) begin
 	is_umk3 <= (game_id == G_UMK3);
 
-	kode_bits_d <= kode_bits;
-	kode_sel    <= 1'b0;
-	for (ki = 50; ki >= 0; ki = ki - 1)
-		if (kode_bits[ki] & ~kode_bits_d[ki]) begin
-			kode_sel <= 1'b1;
-			kode_idx <= ki[5:0];
-		end
+	kode_clr_d  <= status[92];
+	kode_clr    <= status[92] & ~kode_clr_d;
 
 	kstate_wr  <= ram_wr && (cfg_kstate != 16'd0) && (ram_wa == {2'b00, cfg_kstate});
 	kstate_val <= ram_wd;
 end
+
+wunit_kodesel kodesel
+(
+	.clk    (clk_sys),
+	.status (status),
+	.plus   (cfg_plus),
+	.sel    (kode_sel),
+	.idx    (kode_idx)
+);
 
 wunit_kodes kodes
 (
@@ -1002,8 +1146,10 @@ wunit_kodes kodes
 	.reset     (reset),
 	.sel       (kode_sel & is_mk),
 	.sel_idx   (kode_idx),
+	.clr       (kode_clr & is_mk),
 	.state_wr  (kstate_wr),
 	.state_val (kstate_val),
+	.plus      (cfg_plus),
 	.frame     (osd_frame),
 	.press0    (kode_press0),
 	.press1    (kode_press1),
@@ -1015,29 +1161,35 @@ wunit_kodes kodes
 //////////////////////////////////////////////////////////////////
 // Finishing moves (MK3, UMK3)
 //
-// The "Finishing Moves" page (P9) has a Character option (the game's
+// The "Auto Finishing Moves" page (P9) has a Character option (the game's
 // characters in alphabetical order, MK3's 15 or UMK3's 23: status bits
 // 72-68) and below it the moves of that character only, each by name and
-// input: each line carries
+// the distance to stand at (the Move List's words): each line carries
 // two menu mask bits, the character's number / 5 and % 5, that the player
 // clears for the picked character (see rtl/wunit_finish.sv; lines that
 // differ for MK3 1.0 / p4.0 also bit 3, which on MK3 / UMK3 says whether
 // the MRA gave the MK3 1.x table). Each move is a trigger on status bits
 // 57-62 by slot (Fatality 1, Fatality 2, Stage Fatality, Animality,
 // Friendship, Babality), the Mercy on 63 (written rP-rV, MiSTer's short
-// form for bits 32-63: the page has 160-odd lines). The Mercy line shows
+// form for bits 32-63: the page has 80-odd lines). The Mercy line shows
 // for every fighter that has one (all but MK3 1.x's Cyrax) and enters the
 // winner's own. The player
-// enters a pick at FINISH HIM on the winner's controls; the lines, the
-// programs and the table byte of the MRA (config byte 14) come from
-// tools/finishing_moves.py.
+// sets a pick at any time (Build 54: it is armed, as in the Y Unit and T Unit
+// cores) and enters it at the winner's FINISH HIM on the winner's controls,
+// once the winner is the picked fighter and, for a move with a measured
+// window, stands in it (messages 5, 10, 11); the Clear line (status bit 91)
+// drops the set move. The lines, the programs and the table byte of the MRA
+// (config byte 14) come from tools/finishing_moves.py.
 //////////////////////////////////////////////////////////////////
 
 wire  [6:0] fin_bits = status[63:57];
 reg   [6:0] fin_bits_d;
 reg         fin_sel;
 reg   [2:0] fin_slot;
+reg         fin_clr_d, fin_clr;      // the Clear line (status bit 91)
 wire [15:0] fin_press0, fin_press1;
+wire        fin_pt_en;               // direct finishers: program ROM word fin_pt_wa reads as 0
+wire [18:0] fin_pt_wa;
 
 integer fi;
 always @(posedge clk_sys) begin
@@ -1048,15 +1200,18 @@ always @(posedge clk_sys) begin
 			fin_sel  <= 1'b1;
 			fin_slot <= fi[2:0];
 		end
+	fin_clr_d <= status[91];
+	fin_clr   <= status[91] & ~fin_clr_d;
 end
 
 wunit_finish finish
 (
 	.clk       (clk_sys),
 	.reset     (reset),
-	.opt       (status[72:68]),
+	.opt       (is_mk ? status[72:68] : 5'd0),     // (the other games' Fixed AI Difficulty is on the same bits)
 	.sel       (fin_sel & is_mk),
 	.sel_slot  (fin_slot),
+	.clr       (fin_clr & is_mk),
 	.table_id  (cfg_fin),
 	.umk3      (is_umk3),
 	.kstate    (cfg_kstate),
@@ -1064,6 +1219,15 @@ wunit_finish finish
 	.ram_wa    (ram_wa),
 	.ram_wd    (ram_wd),
 	.frame     (osd_frame),
+	.fd_on     (cfg_fd_on),
+	.fd_only   (cfg_fd_only),
+	.fd_gate   (cfg_fd_gate),
+	.fd_plus   (cfg_plus),
+	.fd_a      (fd_a),
+	.fd_qh     (fd_qh),
+	.fd_ql     (fd_ql),
+	.fp_en     (fin_pt_en),
+	.fp_wa     (fin_pt_wa),
 	.press0    (fin_press0),
 	.press1    (fin_press1),
 	.info_req  (fin_info_req),
@@ -1072,6 +1236,9 @@ wunit_finish finish
 	.char_id   (),
 	.busy      ()
 );
+
+wire        ch_ovf;                          // the last cheat transfer held more units than the engine takes
+wire  [5:0] ch_units;                        // units held by the cheat engine
 
 midway_wunit board
 (
@@ -1084,6 +1251,27 @@ midway_wunit board
 	.io_remap       (cfg_io_remap),
 	.pal_ring       (cfg_pal_ring),
 	.prog_base      (prog_alt ? cfg_alt[11:0] : 12'd0),
+	.pt_en          (fin_pt_en),
+	.pt_wa          (fin_pt_wa),
+	.lvl_on         (lvl_on),
+	.lvl_val        (lvl_val),
+	.lvl_wa         (cfg_lvl),
+	.dif_en         (dif_on),
+	.dif_val        (dif_val),
+	.dif_a          (cfg_dif_a),
+	.ch_en          (!test_sw && !status[118]),   // cheats are off in a test menu, like the fixed AI level
+	.ch_clr         (rom_download),
+	.ch_dl          (ioctl_download && ioctl_index == 16'd255),
+	.ch_wr          (ioctl_wr && ioctl_index == 16'd255),
+	.ch_wi          (ioctl_addr[26:1]),
+	.ch_wd          (ioctl_dout),
+	.ch_ovf         (ch_ovf),
+	.ch_units       (ch_units),
+	.at_en          (at_on),            // Sound Options: Attract Sound, Always On, as it was at the last reset (the units are the MRA's: MK3, UMK3, Open Ice)
+	.at_a0          (cfg_at_a0),
+	.at_w0          (cfg_at_w0),
+	.at_a1          (cfg_at_a1),
+	.at_w1          (cfg_at_w1),
 	.vtiming        (vt_frame),         // 54.7 / 57 Hz frames, from the CRT stage's frame start (see wunit_crt.sv)
 	.frame_native   (board_lines),
 
@@ -1258,24 +1446,40 @@ sdram sdram
 // Video
 //////////////////////////////////////////////////////////////////
 
-// ---- Move List window (MK3, UMK3) and Secret Codes window (NBA Hangtime,
+// ---- Move List window (MK3, UMK3) and Secret Code List window (NBA Hangtime,
 // Maximum Hangtime, Open Ice): rtl/wunit_movelist.sv ----
 //
-// OSD "Move List" (status bits 117-113: Off, then the game's characters in
-// the OSD's alphabetical order) draws that fighter's moves over the game's
-// logo (tools/movelist_logo.py), and the game pauses while the window is
-// up. Pages (tools/move_list.py, in the same order): UMK3 0-22, MK3 rev
-// 2.x 23-37, MK3 rev 1.x 38-52 (the MRA's finishing moves table). OSD
-// "Secret Codes" (bits 93-92: Off, Page 1 the secret players with who they
-// are and the match-up codes, Page 2 the hidden NBA players) shows the
-// Hangtimes' lists the same way, over the game's logo: pages 53-60, two per
-// variant (MRA byte 14), 61 (over the dimmed game) when the MRA names none;
-// on Open Ice (bits 112-110: Off, Secret Players 1-3, Tonight's Game codes,
-// face-off codes) pages 62-66. The picture passes unchanged otherwise.
+// OSD "Move List" (status bit 117: Off, On) draws a fighter's moves over
+// the game's logo (tools/movelist_logo.py), and the game pauses while the
+// window is up. The controllers' left and right (wunit_mlnav) step through
+// the game's fighters in the OSD's alphabetical order. Pages
+// (tools/move_list.py, in the same order): UMK3 0-22, MK3 rev
+// 2.x 23-37, MK3 rev 1.x 38-52 (the MRA's finishing moves table), UMK3 Plus
+// 67-91 (its own list: 25 fighters; the MRA's config byte 15 bit 3). OSD
+// "Secret Code List" (Off / On: bit 92 on the Hangtimes, bit 110 on Open
+// Ice) shows the Hangtimes' lists the same way, over the game's logo, and
+// left and right turn its pages (the same wunit_mlnav): page 1 the secret
+// players with who they are and the match-up codes, page 2 the hidden NBA
+// players; pages 53-60, two per variant (MRA byte 14), 61 (over the dimmed
+// game, no page to turn) when the MRA names none; on Open Ice five pages
+// (Secret Players 1-3, the Tonight's Game codes, the face-off codes) are
+// 62-66. The window stays up until the option is turned Off again. The
+// picture passes unchanged otherwise.
 
-wire [6:0] ml_page = is_openice  ? 7'd61 + {4'd0, status[112:110]} :
-                     is_hangtime ? (cfg_ht == 3'd0 ? 7'd61 : 7'd51 + {3'b000, cfg_ht, 1'b0} + {6'd0, status[93]}) :
-                     (is_umk3 ? 7'd0 : cfg_fin == 2'd2 ? 7'd38 : 7'd23) + {2'b00, ml_sel} - 7'd1;
+wire [4:0] ml_idx;                        // the fighter shown (0 .. 22 UMK3, 0 .. 24 Plus, 0 .. 14 MK3) or the page of the Secret Code List (0 .. 1 Hangtimes, 0 .. 4 Open Ice)
+wunit_mlnav mlnav
+(
+	.clk    (clk_sys),
+	.active (movelist_on | secrets_on),
+	.count  (is_openice ? 5'd5 : is_hangtime ? 5'd2 : is_umk3 ? (cfg_plus ? 5'd25 : 5'd23) : 5'd15),
+	.left   (joy0[1] | joy1[1]),
+	.right  (joy0[0] | joy1[0]),
+	.idx    (ml_idx)
+);
+
+wire [6:0] ml_page = is_openice  ? 7'd62 + {2'b00, ml_idx} :
+                     is_hangtime ? (cfg_ht == 3'd0 ? 7'd61 : 7'd51 + {3'b000, cfg_ht, 1'b0} + {2'b00, ml_idx}) :
+                     (is_umk3 ? (cfg_plus ? 7'd67 : 7'd0) : cfg_fin == 2'd2 ? 7'd38 : 7'd23) + {2'b00, ml_idx};
 // behind the text the game's logo (tools/movelist_logo.py: 1 MK3, 2 UMK3,
 // 3 Open Ice, 4 NBA Hangtime, 5 Maximum Hangtime), the dimmed game when
 // the Hangtime MRA names no variant
@@ -1312,7 +1516,7 @@ wunit_movelist movelist
 	.b_out   (ml_b)
 );
 
-// ---- analog CRT stage: centred sync, CRT V-Size, CRT Adjust, Auto-Width (rtl/video/wunit_crt.sv) ----
+// ---- analog CRT stage: centred sync, CRT V-Size, CRT Adjust (rtl/video/wunit_crt.sv) ----
 //
 // The analog sync is always the centred one (picture in the middle of a
 // standard 15 kHz line and frame); HDMI sees the same picture either way.
@@ -1332,7 +1536,6 @@ wunit_crt wunit_crt
 	.ce_pix      (ce_pix),
 
 	.crt_en      (status[101]),
-	.autow       (status[102]),
 	.scandoubler (scandoubler),
 	.hsize_osd   (status[100:96]),
 	.hpos_osd    (status[85:79]),
@@ -1432,6 +1635,25 @@ video_freak video_freak
 );
 
 //////////////////////////////////////////////////////////////////
+
+//----------------------------------------------------------------------------
+// Y/C: MiSTer's Main program measures the video timing once, counting the
+// clocks of one frame, and works the colour subcarrier out from that count
+// and the frame time it reads later. When the Video Timing option reaches the
+// board after the count has started (the saved 57 Hz setting arrives from
+// the HPS while the core is already running), the count is of a 54.7 Hz frame
+// and the time is that of a 57 Hz one: the subcarrier comes out 4 % low and
+// the TV shows black and white. This makes the framework count again
+// (new_vmode) when the frame length of the video output crosses 55 Hz, the
+// line between PAL and NTSC for Main (see rtl/video/yc_vmode.sv).
+//----------------------------------------------------------------------------
+
+yc_vmode yc_vmode
+(
+	.clk (CLK_VIDEO),
+	.vs  (VGA_VS),
+	.tog (vm_tog)
+);
 
 reg [26:0] act_cnt;
 always @(posedge clk_sys) act_cnt <= act_cnt + 1'd1;
