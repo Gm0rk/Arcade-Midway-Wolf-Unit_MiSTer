@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # ============================================================================
-#  movelist_logo.py - the game logos behind the Move List and Secret Codes
+#  movelist_logo.py - the game logos behind the Move List and Secret Code List
 #  windows (MK3, UMK3, Open Ice, NBA Hangtime, NBA Maximum Hangtime)
 #
-#  rtl/wunit_movelist.sv draws a game's Move List or Secret Codes page over
+#  rtl/wunit_movelist.sv draws a game's Move List or Secret Code List page over
 #  its logo instead of the dimmed game. A logo is a picture of the game's title (any size;
 #  its middle 4:3 is used, as the board's 400 x 254 picture is shown 4:3)
 #  brought down to 200 x 127 (each dot drawn 2 x 2) and 16 colours, the
