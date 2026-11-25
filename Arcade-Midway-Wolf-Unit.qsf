@@ -57,12 +57,13 @@ set_global_assignment -name SEED 1
 set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 16384
 
 # report the worst-case paths of each clock in the timing report
-# (output_files/*.sta.rpt); tools/timing_paths.tcl lists more
+# (output_files/*.sta.rpt); tools/timing_paths.tcl lists more (run after each build)
 set_global_assignment -name TIMEQUEST_DO_REPORT_TIMING ON
 
-# after a successful build: output_files/Arcade-Midway-Wolf-Unit.rbf ->
-# releases/Arcade-Midway-Wolf-Unit_YYYYMMDD.rbf (release.tcl)
-set_global_assignment -name POST_FLOW_SCRIPT_FILE "quartus_sh:release.tcl"
+# after a successful build (post_flow.tcl): output_files/Arcade-Midway-Wolf-Unit.rbf is filed
+# under releases/ with the date (release.tcl), and the worst timing paths go to
+# output_files/Arcade-Midway-Wolf-Unit.paths.txt (tools/timing_paths.tcl)
+set_global_assignment -name POST_FLOW_SCRIPT_FILE "quartus_sh:post_flow.tcl"
 
 #set_global_assignment -name VERILOG_MACRO "MISTER_FB=1"
 
