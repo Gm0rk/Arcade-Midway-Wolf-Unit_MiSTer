@@ -28,6 +28,23 @@
 //    - UMK3: MAME's palette-ring penalty (see "Machine cycles")
 //    - main RAM writes are passed out (ram_wr), for the top level's Kombat
 //      Kode player
+//    - Fixed AI Difficulty (MK3, UMK3): a CPU write to the game's CPU level
+//      word that stores a level (a value under 10) stores the chosen level
+//      instead (lvl_on, lvl_val, lvl_wa; see "Fixed AI Difficulty")
+//    - Cheats (MK3, WWF, the Hangtimes, Rampage): CPU reads of main RAM and
+//      instruction fetches from the program ROM can be changed by the Cheats
+//      menu's units, and one-shot cheats write main RAM once (wunit_cheat.sv;
+//      see "Cheats")
+//    - Attract Sound, Always On (MK3, UMK3, Open Ice): the MRA names up to two
+//      words of the program ROM the engine returns another word for, while
+//      the OSD option is Always On, as it was at the last reset (at_en,
+//      at_a0 / at_w0, at_a1 / at_w1; see "Sound Options")
+//    - Fixed AI Difficulty (Open Ice, WWF WrestleMania, NBA Hangtime, Maximum
+//      Hangtime): their difficulty is an operator adjustment the game reads
+//      through one function, so the MRA names up to four CALLAs of it that
+//      read the difficulty and the engine returns MOVI level,A0 and a NOP
+//      for them while the OSD option is on (dif_en, dif_val, dif_a; see
+//      wunit_cheat.sv)
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 //============================================================================
@@ -46,6 +63,8 @@ module midway_wunit
 	                                 // ring pointers (MAME umk3_palette_hack_w)
 	input      [24:13] prog_base,    // SDRAM byte address of the program ROM (8 KB units):
 	                                 // 0, or the MRA's patched copy (see "Program ROM cache")
+	input             pt_en,         // direct finishers: program ROM word pt_wa reads as 0
+	input      [18:0] pt_wa,         // (a move table entry's frame limit; see wunit_finish.sv)
 	input             vtiming,       // MiSTer option: 0 native frame (54.7 Hz), 1 277 lines
 	                                 // (57.1 Hz); see "Video timing"
 	output      [9:0] frame_native,  // the game's own frame length in lines (for the analog sync)
@@ -94,6 +113,39 @@ module midway_wunit
 	input      [15:0] nv_din,
 	output     [15:0] nv_dout,
 	output            cmos_write,    // the game wrote its CMOS (NVRAM needs saving)
+
+	// Fixed AI Difficulty (MK3, UMK3): the game keeps the CPU opponent's level,
+	// 0 to 9, in one word of main RAM; the data of a CPU write of a value
+	// under 10 to it is replaced by lvl_val while lvl_on is set
+	input             lvl_on,
+	input       [3:0] lvl_val,
+	input      [15:0] lvl_wa,        // the level word: word within main RAM (the MRA's)
+
+	// cheats (rtl/wunit_cheat.sv): the Cheats menu's units arrive as ROM index
+	// 255 (16-bit words, ioctl_addr[26:1] counts them)
+	input             ch_en,         // off while a test menu is selected
+	input             ch_clr,        // a new ROM download: forget the table
+	input             ch_dl,
+	input             ch_wr,
+	input      [25:0] ch_wi,
+	input      [15:0] ch_wd,
+	output            ch_ovf,        // the last transfer held more units than the engine takes
+	output      [5:0] ch_units,      // units held
+
+	// the attract mode's sound lowering (MK3, UMK3): two instruction words of the
+	// program ROM and the words they become (the MRA's), while at_en is high
+	input             at_en,
+	input      [18:0] at_a0,
+	input      [15:0] at_w0,
+	input      [18:0] at_a1,
+	input      [15:0] at_w1,
+
+	// Fixed AI Difficulty (Open Ice, WWF, the Hangtimes): the difficulty
+	// adjustment's call sites in the program ROM (four, 19 bits each) and the
+	// level they give the game while dif_en is high
+	input             dif_en,
+	input       [3:0] dif_val,
+	input      [75:0] dif_a,
 
 	// main RAM writes as the bus takes them (the Kombat Kode player watches
 	// the game's state variable)
@@ -182,6 +234,24 @@ reg  [16:0] cyc_step, cyc_thr;
 localparam [9:0] RING_PENALTY = 10'd100;
 reg         pen_add;             // one clock: a ring pointer write was taken
 reg   [9:0] pen_left;            // ticks still to withhold
+
+//----------------------------------------------------------------------------
+// Fixed AI Difficulty (MK3, UMK3)
+//
+// The game keeps the CPU opponent's level, 0 (easiest) to 9, in one word of
+// main RAM and its AI reads it. The game writes it when a game starts and in
+// its level adjust function after a match (up when the player won, down when
+// the CPU did), and the power-on RAM clear writes it too. With the OSD option
+// on, a CPU write to the word that stores a level (a value under 10) stores
+// the chosen one instead, so the level never moves. Other values pass (the
+// test menu's RAM test writes patterns; the top level turns the option off
+// in it).
+// tools/ai_level.py finds the word in each set's program and the MRA carries
+// it. The write is decided when the bus cycle is taken and stored in the
+// SDRAM write state, in the cache line too.
+//----------------------------------------------------------------------------
+reg         lvl_wr;              // the main RAM write in hand stores the chosen level
+wire [15:0] ram_wdata = lvl_wr ? {12'd0, lvl_val} : b_wdata;   // what the main RAM write stores
 always @(posedge clk) begin
 	cyc_step <= vtiming ? 17'd6521 : 17'd6250;   // 57 Hz : native
 	cyc_thr <= 17'd48000 - cyc_step;
@@ -318,6 +388,7 @@ assign dbg_retire = cpu_retire & cpu_ce;
 
 reg         b_rd, b_wr, b_srt, b_stale;
 reg  [27:0] b_addr;
+reg  [31:0] b_pc;                  // the CPU's PC with the request (cheats: instruction fetch or data)
 reg  [21:3] b_baddr;
 reg  [15:0] b_wdata;
 always @(posedge clk) begin
@@ -325,6 +396,7 @@ always @(posedge clk) begin
 	b_wr    <= mem_wr;
 	b_srt   <= mem_srt;
 	b_addr  <= mem_addr;
+	b_pc    <= cpu_pc;
 	b_baddr <= mem_baddr[21:3];
 	b_wdata <= mem_wdata;
 	b_stale <= cpu_ce & mem_ack;
@@ -370,6 +442,10 @@ reg  [63:0] rc_wd;
 reg   [6:0] rc_wt;
 
 wire [16:0] rom_line = wa[18:2];       // 8-byte line within the 1 MB ROM
+
+// Direct finishers: the one program ROM word the finishing move player asks
+// for reads as 0 whatever the ROM holds (the cache keeps the real word)
+wire        pt_hit   = pt_en && wa[18:0] == pt_wa;
 
 always @(posedge clk) begin
 	if (rc_we) begin
@@ -419,6 +495,71 @@ always @(posedge clk) begin
 end
 
 wire mc_hit = (mct_q == {1'b1, ram_line[15:11]});
+
+//----------------------------------------------------------------------------
+// Cheats (rtl/wunit_cheat.sv). The engine sees the registered bus address;
+// its match is ready one clock later, when the data comes back from the RAM
+// cache or the ROM cache. ROM units act on instruction fetches only: the word
+// read is the CPU's PC or one or two words after it (an immediate).
+//
+// A one-shot cheat (a poke) is written by this state machine: when the CPU has
+// no request, it reads the 8-byte line of the word from SDRAM (the SDRAM holds
+// every write: the RAM cache is write-through), merges the word, puts the
+// whole line into the cache and posts the word's write, as the CPU's own
+// write does. The CPU's request waits for those clocks, as for any bus cycle.
+//----------------------------------------------------------------------------
+
+wire [18:0] ch_fdelta = wa[18:0] - b_pc[22:4];
+wire        ch_fetch  = (b_pc[31:23] == 9'h1FF) && (ch_fdelta < 19'd3);
+wire [15:0] ch_mask, ch_data;
+wire        pk_req;
+wire [17:0] pk_wa;
+wire [15:0] pk_mask, pk_data;
+reg         pk_done;
+
+wunit_cheat cheat
+(
+	.clk      (clk),
+	.reset    (reset),
+	.clr      (ch_clr),
+	.en       (ch_en),
+	.dl       (ch_dl),
+	.dl_wr    (ch_wr),
+	.dl_wi    (ch_wi),
+	.dl_data  (ch_wd),
+	.wa       (wa),
+	.fetch    (ch_fetch),
+	.at_en    (at_en),
+	.at_a0    (at_a0),
+	.at_w0    (at_w0),
+	.at_a1    (at_a1),
+	.at_w1    (at_w1),
+	.dif_en   (dif_en),
+	.dif_val  (dif_val),
+	.dif_a    (dif_a),
+	.ch_mask  (ch_mask),
+	.ch_data  (ch_data),
+	.pk_req   (pk_req),
+	.pk_wa    (pk_wa),
+	.pk_mask  (pk_mask),
+	.pk_data  (pk_data),
+	.pk_done  (pk_done),
+	.ovf      (ch_ovf),
+	.units    (ch_units)
+);
+
+function automatic [15:0] cheated(input [15:0] w, input [15:0] m, input [15:0] d);
+	cheated = (w & ~m) | d;
+endfunction
+
+wire [15:0] pk_line = pk_wa[17:2];     // 8-byte line within the 512 KB
+wire [15:0] pk_old    = cpu_sd_data[{pk_wa[1:0], 4'b0000} +: 16];
+wire [15:0] pk_merged_word = (pk_old & ~pk_mask) | pk_data;
+reg  [63:0] pk_merged_line;
+always @(*) begin
+	pk_merged_line = cpu_sd_data;
+	pk_merged_line[{pk_wa[1:0], 4'b0000} +: 16] = pk_merged_word;
+end
 
 // both caches are cleared by walking them after reset (a ROM reload is
 // followed by a reset, so stale lines never survive a game change)
@@ -833,6 +974,7 @@ localparam S_RAMFILL = 4'd11;    // RAM line from SDRAM
 localparam S_RAMWR   = 4'd12;    // RAM write: cache update and SDRAM write
 localparam S_PAL     = 4'd13;    // palette read
 localparam S_GFXSD   = 4'd14;    // graphics read-back: SDRAM request
+localparam S_PKFILL  = 4'd15;    // cheat poke: the line is read, merge and write
 
 reg   [3:0] bstate;
 reg         vram_sent;
@@ -877,6 +1019,7 @@ always @(posedge clk) begin
 	pic_rst    <= 1'b0;
 	pen_add    <= 1'b0;
 	ram_wr     <= 1'b0;
+	pk_done    <= 1'b0;
 
 	if (reset) begin
 		mem_ack     <= 1'b0;
@@ -910,7 +1053,9 @@ always @(posedge clk) begin
 		end
 
 		case (bstate)
-			S_IDLE: if (req && !c_clr) begin
+			// (!pk_done: the clock after a cheat poke the cache's write lands; a
+			// read of that line one clock earlier would still see the old word)
+			S_IDLE: if (req && !c_clr && !pk_done) begin
 				if (b_srt) begin
 					// VRAM shift-register transfer of two rows
 					if (vram_idle) begin
@@ -933,6 +1078,7 @@ always @(posedge clk) begin
 						ram_wr  <= 1'b1;
 						ram_wa  <= wa[17:0];
 						ram_wd  <= b_wdata;
+						lvl_wr  <= lvl_on && (wa[17:0] == {2'b00, lvl_wa}) && (b_wdata[15:4] == 12'd0) && (b_wdata[3:0] <= 4'd9);
 						bstate  <= S_RAMWR;
 					end
 					else begin
@@ -1016,6 +1162,14 @@ always @(posedge clk) begin
 					end
 				end
 			end
+			else if (pk_req && !pk_done && sd_idle && !c_clr && !req) begin
+				// a cheat poke, in a clock the CPU has no request: read the
+				// word's line from SDRAM
+				cpu_sd_addr <= RAM_BASE[24:1] + {6'd0, pk_line, 2'b00};
+				cpu_sd_we   <= 1'b0;
+				cpu_sd_req  <= ~cpu_sd_req;
+				bstate      <= S_PKFILL;
+			end
 
 			S_CMOS: begin
 				// the read address went to the CMOS with the request
@@ -1033,7 +1187,7 @@ always @(posedge clk) begin
 			S_ROM: begin
 				if (rct_q == {1'b1, rom_line[16:11]}) begin
 					mem_ack   <= 1'b1;
-					mem_rdata <= rc_q[{wa[1:0], 4'b0000} +: 16];
+					mem_rdata <= cheated(pt_hit ? 16'h0000 : rc_q[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 					bstate    <= S_IDLE;
 				end
 				else if (sd_idle) begin
@@ -1050,14 +1204,14 @@ always @(posedge clk) begin
 				rc_wd     <= cpu_sd_data;
 				rc_wt     <= {1'b1, rom_line[16:11]};
 				mem_ack   <= 1'b1;
-				mem_rdata <= cpu_sd_data[{wa[1:0], 4'b0000} +: 16];
+				mem_rdata <= cheated(pt_hit ? 16'h0000 : cpu_sd_data[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 				bstate    <= S_IDLE;
 			end
 
 			S_RAM: begin
 				if (mc_hit) begin
 					mem_ack   <= 1'b1;
-					mem_rdata <= mc_q[{wa[1:0], 4'b0000} +: 16];
+					mem_rdata <= cheated(mc_q[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 					bstate    <= S_IDLE;
 				end
 				else if (sd_idle) begin
@@ -1075,7 +1229,7 @@ always @(posedge clk) begin
 				mc_twe    <= 1'b1;
 				mc_wt     <= {1'b1, ram_line[15:11]};
 				mem_ack   <= 1'b1;
-				mem_rdata <= cpu_sd_data[{wa[1:0], 4'b0000} +: 16];
+				mem_rdata <= cheated(cpu_sd_data[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 				bstate    <= S_IDLE;
 			end
 
@@ -1085,13 +1239,30 @@ always @(posedge clk) begin
 				if (mc_hit) begin
 					mc_we[wa[1:0]] <= 1'b1;
 					mc_wa          <= ram_line[10:0];
-					mc_wd          <= {4{b_wdata}};
+					mc_wd          <= {4{ram_wdata}};
 				end
 				cpu_sd_addr <= RAM_BASE[24:1] + {6'd0, wa[17:0]};
 				cpu_sd_we   <= 1'b1;
-				cpu_sd_din  <= b_wdata;
+				cpu_sd_din  <= ram_wdata;
 				cpu_sd_req  <= ~cpu_sd_req;
 				mem_ack     <= 1'b1;
+				bstate      <= S_IDLE;
+			end
+
+			S_PKFILL: if (sd_idle) begin
+				// the line is in cpu_sd_data: put the poke's bits in its word,
+				// keep the whole line in the cache (the cache is write-through, so
+				// the SDRAM's copy is current) and post the word's write
+				mc_we       <= 4'b1111;
+				mc_wa       <= pk_line[10:0];
+				mc_wd       <= pk_merged_line;
+				mc_twe      <= 1'b1;
+				mc_wt       <= {1'b1, pk_line[15:11]};
+				cpu_sd_addr <= RAM_BASE[24:1] + {6'd0, pk_wa};
+				cpu_sd_we   <= 1'b1;
+				cpu_sd_din  <= pk_merged_word;
+				cpu_sd_req  <= ~cpu_sd_req;
+				pk_done     <= 1'b1;
 				bstate      <= S_IDLE;
 			end
 
