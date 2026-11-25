@@ -1,0 +1,383 @@
+# move_list_plus.txt - the Move List window's pages for Ultimate Mortal Kombat 3
+# Plus (the HBMAME hack; MRA "Ultimate Mortal Kombat 3 (Plus Beta II, hack)")
+#
+# Plus has fighters and moves of its own, so the window does not show UMK3's
+# list for it (tools/move_list.txt, command.dat). These are taken from the
+# fan-made Plus move list that Gm0rk named (MKKomplete, "Ultimate Mortal
+# Kombat 3 Plus - Move List/Bios", Ver. 2.0.0:
+# https://icemantraveler.github.io/mkksg/fan_made/umk3plus/default.htm), 25
+# fighters, in alphabetical order, in the core's notation:
+#   U D F B the joystick, F toward the opponent; HP LP BL HK LK RN the
+#   buttons; A+B together; (X) hold X through the moves after it, a comma
+#   lets go of it; Hold X 3s: hold X for three seconds, let go; (air): also
+#   in the air; Air: in the air only; (tap): tap the button fast
+# Nothing here was played in the game (Plus does not run in stock MAME; HBMAME runs it and has not been used for this); tools/
+# move_list.py --plus-audit compares it with what the Plus program ROM's own
+# move tables hold.
+#
+# [Fighter] then, one a line, the special moves: name, two or more spaces,
+# input. '- Name  input' is one of Shang Tsung's morphs. '> kind | name |
+# input | distance' is a finishing move: kind F1 / F2 / F3 (Fatalities), ST
+# Stage Fatality, FR Friendship, BA Babality, BR Brutality, AN Animality (name
+# = the animal); the Mercy is the same for every fighter (PLUS_MERCY in
+# move_list.py). A name ending in " +" was added in Plus (it needs Extra Moves
+# in the CMOS menu, UMK3+ Settings / Gameplay Options, Base Game Mode
+# "Balanced"). Moves the page lists as "Not Yet Programmed" (Noob Saibot's
+# Friendship and Animality, Classic Sub-Zero's Animality) are left out. The
+# Brutality's MKX conditions (health, the final hit) are on the page, not here.
+#
+# Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
+
+[Cyrax]
+Green Net                 B B LK
+Close Bomb Toss           Hold LK, B B HK
+Far Bomb Toss             Hold LK, F F HK
+Teleport                  F D BL
+Air Throw                 D F BL LP (foe in air)
+> F1 | Heli-Chopper | (BL) D D U D HP | Anywhere
+> F2 | Self-Destruct | (BL) D D F U RN | Close
+> ST | Stage Fatality | RN BL RN | Close
+> FR | Friendship | RN RN RN U | Anywhere
+> BA | Babality | F F B HP | Anywhere
+> BR | Brutality | HP HK HP HK HK HP HK HP HK LK LP | Close
+> AN | Shark | (BL) U U D D | Close
+
+[Ermac]
+Fireball                  D B LP
+Teleport Punch            D B HP (air)
+Telekinetic Slam          B D B HK
+> F1 | Decap Uppercut | RN BL RN RN HK | Close
+> F2 | Telekinetic Massacre | (BL) D U D D D, BL | Sweep
+> ST | Stage Fatality | RN RN RN RN LK | Close
+> FR | Friendship | F F F HP | Far
+> BA | Babality | D D D RN | Anywhere
+> BR | Brutality | HP HP LP BL HK LK BL HP LP LK HK | Close
+> AN | Frog | B B F F LK | Close
+
+[Jade]
+Razor-Rang                B F LP
+Razor-Rang Up             B F HP
+Razor-Rang Down           B F LK
+Returning Razor-Rang      B B F LP
+Shadow Kick               D F LK
+Projectile Shield         B F HK
+> F1 | Staff Shaker | (BL) U U D F, HP | Close
+> F2 | Staff Impale | RN RN RN BL RN | Close
+> ST | Stage Fatality | B F D RN | Close
+> FR | Friendship | B D B B HK | Anywhere
+> BA | Babality | D D F D HK | Anywhere
+> BR | Brutality | HP LK HP LP HK HK LK BL BL HP HK | Close
+> AN | Kitten | F D F F LK | Close
+
+[Jax]
+Single Missile            B F HP
+Double Missiles           F F B B HP
+Gotcha Grab               F F LP (tap)
+Quad Slam                 Throw, tap HP
+Ground Pound              Hold LK 3s
+Back Breaker              Air: close BL
+Dash Punch                F F HK
+> F1 | Slice 'em Up | (BL) U D F U | Close
+> F2 | Giant Boot | RN BL RN RN LK | Half or full
+> ST | Stage Fatality | D F D LP | Close
+> FR | Friendship | LK RN RN LK | Anywhere
+> BA | Babality | D D D LK | Anywhere
+> BR | Brutality | HP HP HP BL LP HP HP HP BL LP HP | Close
+> AN | Lion | (LP) F F D F | Close
+
+[Kabal]
+Plasma Blast              B B HP (air)
+Nomad Dash                B F LK
+Ground Saw                B B B RN
+> F1 | Head Inflate | D D B F BL | Sweep-half
+> F2 | Heart Attack | RN BL BL BL HK | Close
+> ST | Stage Fatality | BL BL HK | Close
+> FR | Friendship | RN LK RN RN U | Anywhere
+> BA | Babality | RN RN LK | Anywhere
+> BR | Brutality | HP BL LK LK LK HK LP LP LP HP LP | Close
+> AN | Bony Rhino | (HP) F F D F | Close
+
+[Kano]
+Knife Throw               D B HP
+Cannonball                Hold LK 3s
+Knife Swipe               D F HP
+Chokehold                 D F LP
+Air Throw                 Air: close BL
+Upwards Cannonball        F D F HK
+> F1 | Skeleton Rip | (LP) F D D F | Close
+> F2 | Eye Laser | LP BL BL HK | Outside sweep
+> ST | Stage Fatality | (BL) U U B LK | Close
+> FR | Friendship | LK RN RN HK | Anywhere
+> BA | Babality | F F D D LK | Anywhere
+> BR | Brutality | HP LP BL LP HP BL HK LK BL HK LK | Close
+> AN | Spider | (HP) BL BL BL | Close
+
+[Kitana]
+Fan Throw                 F F LP+HP (air)
+Fan Lift                  B B B HP
+Square Wave Punch         D B HP
+> F1 | Kiss of Death | RN RN BL BL LK | Close
+> F2 | Fan Decap | B D F F HK | Close
+> ST | Stage Fatality | F D D LK | Close
+> FR | Friendship | D B F F LP | Anywhere
+> BA | Babality | F F D F HK | Anywhere
+> BR | Brutality | HP HP BL HK BL LK BL LP BL HP BL | Close
+> AN | Bunny | D D D D RN | Sweep
+
+[Kung Lao]
+Hat Throw                 B F LP
+Teleport                  D U (then HP/HK)
+Diving Kick               D+HK (air)
+Whirlwind Spin            F D F RN (tap)
+> F1 | Hat Slice | F F B D HP | Close-sweep
+> F2 | Spin Cycle | RN BL RN BL D | Anywhere
+> ST | Stage Fatality | D D F F LK | Close
+> FR | Friendship | RN LP RN LK | Anywhere
+> BA | Babality | D F F HP | Anywhere
+> BR | Brutality | HP LP LK HK BL HP LP LK HK BL HP | Close
+> AN | Leopard | RN RN RN RN BL | Close
+
+[Liu Kang]
+High Fireball             F F HP (air)
+Low Fireball              F F LP
+Flying Kick               F F HK
+Bicycle Kick              Hold LK 4s
+> F1 | Fire Chi | F F D D LK | Anywhere
+> F2 | Arcade Drop | (BL) U D U U, BL+RN | Anywhere
+> ST | Stage Fatality | RN BL BL LK | Close
+> FR | Friendship | RN RN RN (D+RN) | Anywhere
+> BA | Babality | D D D HK | Anywhere
+> BR | Brutality | HP LP HP BL LK HK LK HK LP LP HP | Close
+> AN | Dragon | (BL) D D U | Sweep
+
+[Mileena]
+Sai Throw                 Hold HP 2s (air)
+Teleport Kick             F F LK
+Ground Roll               B B D HK
+> F1 | Nail Spitter | B B B F LK | Full screen
+> F2 | Man-Eater | D F D F LP | Close
+> ST | Stage Fatality | D D D LP | Close
+> FR | Friendship | D B F HP | Anywhere
+> BA | Babality | D D F F HP | Anywhere
+> BR | Brutality | HP LP LP HP BL HK LK HK BL HP LP | Close
+> AN | Skunk | F D D F HK | Close
+
+[Nightwolf]
+Spirit Arrow              D B LP
+Tomahawk Swipe            D F HP
+Shoulder Charge           F F LK
+Projectile Reflector      B B B HK
+> F1 | Spirit Light | (BL) U U B F, BL | Close
+> F2 | Lightning Summon | B B D HP | Half screen
+> F3 | Explosive Lightning + | B B D HP (U+HP+HK+BL) | Half screen
+> ST | Stage Fatality | RN RN BL | Close
+> FR | Friendship | RN RN RN D | Half or full
+> BA | Babality | F B F B LP | Anywhere
+> BR | Brutality | HP HP HK LK LK BL BL LP LP HP HK | Close
+> AN | Wolf | F F D D | Close
+
+[Noob Saibot]
+Disabler Fireball         D F LP
+Teleport Slam             D U (then uppercut)
+Shadow Throw              F F HP
+> F1 | Fatal Uppercut + | B B F F HK | Anywhere
+> F2 | Fatal Shadow + | (BL) D D U, RN | Full screen
+> ST | Stage Fatality | F D F BL | Close
+> BA | Babality | F F F LP | Anywhere
+> BR | Brutality | HP LK LP BL LK HK HP LP BL LK HK | Close
+
+[Rain]
+Control Orb               D F HP (steer with D-pad)
+Lightning Lift            B B HP
+Super Roundhouse Kick     B+HK
+> F1 | Super Roundhouse Storm + | F F D HP | Close
+> F2 | Lightning Storm | D D B F HK | Half screen
+> ST | Stage Fatality | F D F LP | Close
+> FR | Friendship | D F F F LP | Anywhere
+> BA | Babality | F B B HP | Anywhere
+> BR | Brutality | HP HP BL LK HK BL LK HK BL HP LP | Close
+> AN | Elephant | BL BL RN RN BL | Close
+
+[Reptile]
+Acid Spit                 F F HP
+Slow Forceball            B B LP+HP
+Fast Forceball            F F LP+HP
+Slide                     B+LP+LK+BL
+Invisibility              Hold BL, U D HK
+Reverse Elbow             B F LK
+> F1 | Yummy! | B F D BL | Half screen
+> F2 | Acid Puke | (BL) F F U U, HK | Sweep
+> ST | Stage Fatality | BL RN BL BL | Close
+> FR | Friendship | D F F B HK | Close
+> BA | Babality | F F B D LK | Anywhere
+> BR | Brutality | HP BL HK HK BL HP LP LK LK BL LP | Close
+> AN | Ape | D D D U HK | Close
+
+[Scorpion]
+Spear                     B B LP
+Teleport Punch            D B HP (air)
+Air Throw                 Air: close BL
+Forward Teleport Punch    D F HP (air)
+> F1 | Toasty! | (BL) D D U, HK | Half screen
+> F2 | Annihilation | (BL) F F D U, RN | Close
+> ST | Stage Fatality | (BL) F U U, LP | Close
+> FR | Friendship | B F F B LK | Close
+> BA | Babality | D B B F HP | Anywhere
+> BR | Brutality | HP HP BL HK HK LK HK HP HP LP HP | Close
+> AN | Penguin | (BL) F U U, HK | Close
+
+[Sektor]
+Missile                   F F LP
+Homing Missile            F D B HP
+Teleport Uppercut         F F LK (air)
+Double Missiles           B B F LP
+> F1 | Compactor | LP RN RN BL | Sweep
+> F2 | Flamethrower | F F F B BL | Half screen
+> ST | Stage Fatality | RN RN RN D | Close
+> FR | Friendship | RN RN RN RN D | Half or full
+> BA | Babality | B D D D HK | Anywhere
+> BR | Brutality | HP HP BL BL HK HK LK LK LP LP HP | Close
+> AN | Bat | F F D U | Close
+
+[Shang Tsung]
+Single Flaming Skull      B B HP
+Double Flaming Skulls     B B F HP
+Triple Flaming Skulls     B B F F HP
+Volcanic Triple Skulls    F B B LK
+- Cyrax  BL BL BL
+- Ermac  D D U
+- Jade  F F D D+BL
+- Jax  F F D LP
+- Kabal  LP BL HK
+- Kano  B F BL (fast)
+- Kitana  F D F RN
+- Kung Lao  RN RN BL RN
+- Liu Kang  (BL) F D B U F
+- Mileena  RN BL HK
+- Nightwolf  U U U
+- Reptile  RN BL BL HK
+- Scorpion  D D F LP
+- Sektor  D F B RN
+- Sheeva  F D F LK
+- Sindel  B D B LK
+- Smoke (Cyborg)  D F F LP
+- Sonya  D+LP+BL+RN
+- Stryker  F F F HK
+- Sub-Zero (Classic)  BL BL RN RN
+- Sub-Zero (Unmasked)  F D F HP
+- Noob Saibot  F D D B HK
+- Rain  RN BL LK
+- Smoke (Human)  F F B LP
+> F1 | Bed of Nails | (LP) D F F D | Close
+> F2 | Soul Steal | (LP) RN BL RN BL | Close
+> ST | Stage Fatality | (BL) U U B LP | Close
+> FR | Friendship | LK RN RN D | Anywhere
+> BA | Babality | RN RN RN LK | Anywhere
+> BR | Brutality | HP BL BL BL LK HP LP LP BL BL BL | Close
+> AN | Cobra | (HP) RN RN RN | Sweep
+
+[Sheeva]
+Fireball                  D F HP
+Ground Pound              B D B HK
+Teleport Stomp            D U
+> F1 | Nail Driver | F D D F LP | Close
+> F2 | Skin Rip | (HK) B F F | Close
+> ST | Stage Fatality | D F D F LP | Close
+> FR | Friendship | F F D F HP | Anywhere
+> BA | Babality | D D D B HK | Anywhere
+> BR | Brutality | HP LP BL LK HK BL HK LK BL LP HP | Close
+> AN | Scorpion | RN BL BL BL BL | Close
+
+[Sindel]
+Single Fireball           F F LP
+Double Fireballs          B B F LP
+Banshee Scream            F F F HP
+Levitate                  B B F HK (BL lands)
+Air Fireball              Air: D F LK
+> F1 | Split Ends | RN RN BL RN BL | Sweep
+> F2 | Banshee Screech | RN BL BL BL+RN | Close
+> ST | Stage Fatality | D D D LP | Close
+> FR | Friendship | RN RN RN RN RN U | Anywhere
+> BA | Babality | RN RN RN U | Anywhere
+> BR | Brutality | HP BL LK BL LK HK BL HK LK BL LP | Close
+> AN | Wasp | F F U+HP | Sweep
+
+[Smoke (Cyborg)]
+Spear                     B B LP
+Teleport Uppercut         F F LK (air)
+Invisibility              Hold BL, U U RN
+Air Throw                 Air: close BL
+> F1 | Armageddon | (BL) U U F D | Half or full
+> F2 | Smoke Bomb | (BL+RN) D D F U | Sweep
+> ST | Stage Fatality | F F D LK | Close
+> FR | Friendship | RN RN RN HK | Half or full
+> BA | Babality | D D B B HK | Anywhere
+> BR | Brutality | HP LK LK HK BL BL LP LP HP BL BL | Close
+> AN | Bull | D F F BL | Half or full
+
+[Smoke (Human)]
+Spear                     B B LP
+Teleport Punch            D B HP (air)
+Air Throw                 Air: close BL
+> F1 | Decap Uppercut | RN BL RN RN HK | Close
+> F2 | Explosive Possession | F F B RN | Half screen
+> ST | Stage Fatality | (BL) F U U, LP | Close
+> FR | Friendship | D F F F RN | Anywhere
+> BA | Babality | D B B F HP | Anywhere
+> BR | Brutality | HP HP BL LK HK HP HK HP HK LP LK | Close
+
+[Sonya]
+Energy Rings              D F LP
+Leg Grab                  D+LP+BL
+Square Wave Punch         F B HP
+Rising Bicycle Kick       B B D HK
+> F1 | Flame Kiss | B F D D RN | Anywhere
+> F2 | Purple Haze | (BL+RN) U U B D | Half or full
+> ST | Stage Fatality | F F D HP | Close
+> FR | Friendship | B F B D+RN | Anywhere
+> BA | Babality | D D F LK | Anywhere
+> BR | Brutality | HP LK BL HP LK BL HP LP BL HK LK | Close
+> AN | Hawk | (LP) B F D F | Close
+
+[Stryker]
+Low Grenade               D B LP
+High Grenade              D B HP
+Baton Trip                F B LP
+Baton Throw               F F HK
+Rapid Fire Gun            B F HP
+> F1 | Explosives | D F D F BL | Close
+> F2 | Tazer | F F F LK | Full screen
+> F3 | Tazer Explosion + | F F F LK (HK+BL) | Full screen
+> F4 | Tazer Flamer + | F F F LK (U+HP+HK+BL) | Full screen
+> F5 | Pedro's Fartality + | D D D D D RN | Half screen
+> ST | Stage Fatality | (BL) F U U, HK | Close
+> FR | Friendship | LP RN RN LP | Anywhere
+> BA | Babality | D F F B HP | Anywhere
+> BR | Brutality | HP LP HK LK HP LP LK HK HP LK LK | Close
+> AN | T-Rex | RN RN RN BL | Sweep
+
+[Sub-Zero (Classic)]
+Freeze                    D F LP
+Slide                     B+LP+LK+BL
+Ground Freeze             D B LK
+> F1 | Censored Head Rip | D D D F HP | Close
+> F2 | Ice Stalagmite | D F F F HP | Close
+> ST | Stage Fatality | F D F F HP | Close
+> FR | Friendship | D B B F LK | Close
+> BA | Babality | D F D RN | Anywhere
+> BR | Brutality | HP LP HP BL LK LK HK HK LP HP LP | Close
+
+[Sub-Zero (Unmasked)]
+Freeze                    D F LP
+Slide                     B+LP+LK+BL
+Ice Clone                 D B LP (air)
+Ice Shower                D F HP
+Front Ice Shower          D F B HP
+Behind Ice Shower         D B F HP
+> F1 | Overhead Ice Shatter | BL BL RN BL RN | Close
+> F2 | Frosty! | B B D B RN | Outside sweep
+> ST | Stage Fatality | B D F F HK | Close
+> FR | Friendship | LK RN RN U | Anywhere
+> BA | Babality | D B B HK | Anywhere
+> BR | Brutality | HP LK HK LP HP HK HK HP HP LP HP | Close
+> AN | Polar Bear | (BL) F U U | Close
