@@ -53,11 +53,18 @@
 //  ─── License ───────────────────────────────────────────────────────────────
 //  Author: Umberto Parisi (rmonic79), 2026.  GNU GPL v3 or later.
 //
-//  Taken from github.com/rmonic79/MiSTer-CRT-Adjust at c682de9 (2026-10), two
-//  changes for Arcade-Midway-Wolf-Unit, both in PVM mode: the VBlank comes
-//  with the line start (see o_vb), so crt_adjust behind it keeps the first
-//  picture line; output lines past the native frame's length are black (see
-//  o_pxnext) rather than the start of the next frame.
+//  Taken from github.com/rmonic79/MiSTer-CRT-Adjust, rtl/crt_vsize.sv as of
+//  c682de9 (2026-08-06; the file last changed upstream in a123876), on
+//  2026-10-07 (Arcade-Midway-Wolf-Unit Build 10). Modified for Arcade-Midway-
+//  Wolf-Unit, each change marked where it is:
+//    - 2026-10-07, both in PVM mode: the VBlank comes with the line start
+//      (see o_vb), so crt_adjust behind it keeps the first picture line;
+//      output lines past the native frame's length are black (see o_pxnext)
+//      rather than the start of the next frame.
+//    - 2026-10-17 (Build 27), Cabinet mode: the line buffer's output is
+//      registered once more (ring_d) and the square root's low half is done
+//      in two stages (isqrt_m, isqrt_l), so a pixel takes ten of the twelve
+//      clocks it has here; the same values, for timing at 96 MHz.
 //============================================================================
 
 module crt_vsize #(
