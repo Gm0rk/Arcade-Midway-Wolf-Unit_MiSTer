@@ -1,8 +1,8 @@
 //============================================================================
-//  wunit_movelist - the Move List window (MK3, UMK3) and the Secret Codes
+//  wunit_movelist - the Move List window (MK3, UMK3) and the Secret Code List
 //  window (NBA Hangtime, Maximum Hangtime, 2 On 2 Open Ice Challenge)
 //
-//  With the OSD's "Move List" or "Secret Codes" on, this draws one page over
+//  With the OSD's "Move List" or "Secret Code List" on, this draws one page over
 //  the game: a grid of 56 x 30 characters (7 x 8 dots each, the MiSTer
 //  OSD's font), centred in the 400 x 254 picture, over the game's logo,
 //  dimmed (MK3, UMK3, Open Ice, NBA Hangtime, NBA Maximum Hangtime), or the
