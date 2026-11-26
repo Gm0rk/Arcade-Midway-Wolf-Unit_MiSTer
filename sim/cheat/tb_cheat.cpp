@@ -18,9 +18,15 @@
 //   - the four level sites (the MRA's, Fixed AI Difficulty): while dif_en and en are high
 //     an instruction fetch of the three words of a site's CALLA returns MOVI level,A0 (09C0,
 //     the level, 0300 NOP) and data reads, the neighbours and a site whose index is 0 do not
+//   - the stage site (the MRA's, Stage Order: Random; Build 87): while st_en and en are
+//     high a fetch of the site gives a stage of the family's list (UMK3 16, MK3 13): kind 0
+//     as MOVI stage,Rd / the stage / NOP over three words, kind 1 as MOVK stage,Rd (CLR Rd
+//     for stage 0) over one; a new stage when a fetch of the first word begins, held while
+//     the address stays and for the other words, never the stage given last; every stage
+//     of the list comes up; data reads, neighbours, en / st_en low and index 0 give nothing
 // Part 2, random: random transfers against a reference model written from the
 // same rules (reads for random addresses, the pokes fired, `units`, `ovf`), with
-// random attract units and level sites.
+// random attract units and level sites (the stage site off: its stages are random).
 //
 // Usage: tb_cheat [seed [rounds]]
 
@@ -29,6 +35,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <random>
 #include <string>
 #include <vector>
@@ -140,10 +147,32 @@ static void set_diff(bool en, uint32_t level, const uint32_t a[4])
 }
 static void no_diff() { const uint32_t z[4] = {0, 0, 0, 0}; set_diff(false, 0, z); }
 
+static void set_stage(bool en, bool umk3, uint32_t a, bool kind, unsigned reg)
+{
+	top->st_en = en; top->st_umk3 = umk3; top->st_a = a & 0x7FFFF; top->st_kind = kind; top->st_reg = reg & 31;
+}
+static void no_stage() { set_stage(false, false, 0, false, 0); }
+static const uint8_t UMK3_ST[16] = {0x00, 0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x10, 0x18};
+static const uint8_t MK3_ST[13] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12};
+static int st_index(bool umk3, int stage)
+{
+	const uint8_t *l = umk3 ? UMK3_ST : MK3_ST; int n = umk3 ? 16 : 13;
+	for (int i = 0; i < n; i++) if (l[i] == stage) return i;
+	return -1;
+}
+// a kind 1 word back to its stage (-1: not MOVK stage,Rd or CLR Rd for that register)
+static int st_decode(uint16_t w, unsigned reg)
+{
+	if (w == (uint16_t)(0x5600 | (reg & 15) << 5 | reg)) return 0;
+	if ((w & 0xFC1F) == (0x1800 | reg) && ((w >> 5) & 31) != 0) return (w >> 5) & 31;
+	return -1;
+}
+
 static void reset_all()
 {
 	set_attract(false, 0, 0, 0, 0);
 	no_diff();
+	no_stage();
 	top->en = 1; top->reset = 0; top->dl = 0; top->dl_wr = 0; top->pk_done = 0; top->fetch = 0; top->wa = 0;
 	top->clr = 1; ticks(3); top->clr = 0; ticks(3);
 	fired.clear(); pk_wait = -1;
@@ -489,6 +518,81 @@ int main(int argc, char **argv)
 		top->clr = 1; ticks(2); top->clr = 0; ticks(2);
 		r = read(ROM0 + S0, true); CHECK(r.mask == 0xFFFF && r.data == 0x09C0, "level after clr: %04x/%04x", r.mask, r.data);
 		no_diff();
+	}
+	{
+		// the stage site, both kinds, both lists
+		for (int kind = 0; kind < 2; kind++)
+			for (int umk3 = 0; umk3 < 2; umk3++) {
+				reset_all();
+				const uint32_t S = kind ? 0x1101 : 0xA8F;          // UMK3's turn load, MK3 2.1's per-fight read
+				const unsigned reg = kind ? 0x00 : 0x0B;           // A0, A11
+				const int n = umk3 ? 16 : 13;
+				set_stage(false, umk3, S, kind, reg);
+				Rd r = read(ROM0 + S, true); CHECK(r.mask == 0, "stage off: mask %04x", r.mask);
+				set_stage(true, umk3, S, kind, reg);
+				std::vector<int> seen(n, 0);
+				int last = -1, repeats = 0, bad = 0;
+				for (int t = 0; t < 3000; t++) {
+					read(ROM0 + S + 7, true);                       // the CPU elsewhere between two fights
+					ticks(rng() % 37);                              // ... for a while
+					Rd w0 = read(ROM0 + S, true);
+					int st;
+					if (kind) {
+						CHECK(w0.mask == 0xFFFF, "stage kind 1: mask %04x", w0.mask);
+						st = st_decode(w0.data, reg);
+					}
+					else {
+						CHECK(w0.mask == 0xFFFF && w0.data == (0x09C0 | reg), "stage kind 0 word 0: %04x/%04x", w0.mask, w0.data);
+						Rd w1 = read(ROM0 + S + 1, true), w2 = read(ROM0 + S + 2, true);
+						CHECK(w1.mask == 0xFFFF && w2.mask == 0xFFFF && w2.data == 0x0300, "stage kind 0 words 1-2: %04x/%04x %04x/%04x", w1.mask, w1.data, w2.mask, w2.data);
+						st = w1.data;
+						// the address held on word 0 (a fetch that waits): the same stage
+						Rd again = read(ROM0 + S + 1, true);
+						CHECK(again.data == w1.data, "stage word 1 again: %04x then %04x", w1.data, again.data);
+					}
+					if (kind) {
+						top->wa = ROM0 + S; ticks(9);              // held: the same word
+						CHECK(top->ch_data == w0.data, "stage kind 1 held: %04x then %04x", w0.data, top->ch_data);
+					}
+					int i = st_index(umk3, st);
+					if (i < 0) bad++; else seen[i]++;
+					if (st == last) repeats++;
+					last = st;
+				}
+				CHECK(bad == 0, "stage kind %d %s: %d stages not in the list", kind, umk3 ? "UMK3" : "MK3", bad);
+				CHECK(repeats == 0, "stage kind %d %s: %d repeats", kind, umk3 ? "UMK3" : "MK3", repeats);
+				int lo = 1 << 30, hi = 0;
+				for (int i = 0; i < n; i++) { lo = std::min(lo, seen[i]); hi = std::max(hi, seen[i]); }
+				CHECK(lo > 3000 / n / 3, "stage kind %d %s: a stage came up only %d times of 3000 (most %d)", kind, umk3 ? "UMK3" : "MK3", lo, hi);
+				printf("stage kind %d %s: every stage %d to %d times in 3000, no repeat\n", kind, umk3 ? "UMK3" : "MK3", lo, hi);
+				// nothing for data reads, neighbours, other areas, en low, st_en low, index 0
+				r = read(ROM0 + S, false); CHECK(r.mask == 0, "stage: data read of the site: %04x", r.mask);
+				r = read(ROM0 + S - 1, true); CHECK(r.mask == 0, "stage: the word before the site");
+				r = read(ROM0 + S + (kind ? 1 : 3), true); CHECK(r.mask == 0, "stage: the word after the site: %04x/%04x", r.mask, r.data);
+				r = read(0x100000 + S, true); CHECK(r.mask == 0, "stage: the RAM word with the same low bits");
+				r = read((ROM0 + S) ^ (1 << 19), true); CHECK(r.mask == 0, "stage: other 512K word, same low bits");
+				top->en = 0; r = read(ROM0 + S, true); CHECK(r.mask == 0, "stage: en low gave a hit"); top->en = 1;
+				set_stage(false, umk3, S, kind, reg); r = read(ROM0 + S, true); CHECK(r.mask == 0, "stage: st_en low gave a hit");
+				set_stage(true, umk3, 0, kind, reg); r = read(ROM0 + 0, true); CHECK(r.mask == 0, "stage: index 0 gave a hit on ROM word 0");
+				// over a cheat unit on the same word: the site's word
+				set_stage(true, umk3, S, kind, reg);
+				transfer({hex(ROM0 + S, 0x0001, 0x00FF, false)});
+				r = read(ROM0 + S, true); CHECK(r.mask == 0xFFFF && (kind ? st_decode(r.data, reg) >= 0 : r.data == (0x09C0 | reg)), "stage over a ROM cheat unit: %04x/%04x", r.mask, r.data);
+			}
+		// other registers (A and B files): the word carries the site's register
+		static const unsigned regs[] = {0x00, 0x0B, 0x0F, 0x10, 0x15, 0x1F};
+		for (unsigned reg : regs)
+			for (int kind = 0; kind < 2; kind++) {
+				reset_all();
+				set_stage(true, true, 0x2345, kind, reg);
+				for (int t = 0; t < 200; t++) {
+					read(ROM0 + 0x2345 + 5, true);
+					Rd w0 = read(ROM0 + 0x2345, true);
+					if (kind) CHECK(st_index(true, st_decode(w0.data, reg)) >= 0, "stage kind 1 reg %02x: %04x", reg, w0.data);
+					else CHECK(w0.data == (0x09C0 | reg), "stage kind 0 reg %02x: %04x", reg, w0.data);
+				}
+			}
+		no_stage();
 	}
 	printf("directed: %d checks, %d failures\n", checks, fails);
 
