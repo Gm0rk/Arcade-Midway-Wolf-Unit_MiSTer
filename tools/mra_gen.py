@@ -48,9 +48,17 @@
 #  two units of 5 bytes for the attract sound's lowering (the index in the
 #  program ROM of the word the OSD option changes, 3 bytes little endian,
 #  then the word it becomes, 2 bytes; tools/attract_sound.py, OSD Sound
-#  Settings; zeros: none), 4 zeros, 256 sites of 4 bytes
-#  (tools/finishing_moves.py setup(), rtl/wunit_finish.sv), 1056 bytes in all
-#  (28 with a level word and the attract units and no sites). Open Ice, WWF
+#  Settings; zeros: none), (MK3, UMK3) bytes 28-31: the stage site of OSD
+#  Extras, Stage Order: Random (its word index in the program ROM, 3 bytes
+#  little endian with byte 30 bit 7 its kind, then its register;
+#  tools/stage_random.py; zeros: none, UMK3 Plus), 256 sites of 4 bytes
+#  (tools/finishing_moves.py setup(), rtl/wunit_finish.sv), then (MK3, UMK3;
+#  Build 89) bytes 1056-1063: the resume addresses of the loser's dizzy loop
+#  and the winner's stance loop (word indexes in the program ROM, 3 bytes
+#  each low byte first, then 2 zeros; tools/finish_ready.py: the finishing
+#  move player waits for the fighters to be ready), 1064 bytes in all
+#  (1056 for a program without the loops; 28 with a level word and the
+#  attract units and no sites). Open Ice, WWF
 #  WrestleMania, NBA Hangtime and Maximum Hangtime have no finisher sites, so
 #  their bytes 28-39 are the Fixed AI Difficulty's: four sites of 3 bytes, the
 #  index in the program ROM of the first word of a CALLA of the game's
@@ -95,6 +103,8 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_level  # noqa: E402
 import attract_sound  # noqa: E402
+import stage_random  # noqa: E402
+import finish_ready  # noqa: E402
 import cut_content  # noqa: E402
 import finishing_moves  # noqa: E402
 import hangtime_secrets  # noqa: E402
@@ -913,7 +923,24 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
         if any(sit):
             tail += [0] * (13 - len(tail))
             tail += list(sit)
+        if prog and family in stage_random.FAMILIES and not plus:
+            try:
+                st = stage_random.config(prog, family)
+            except stage_random.NoSite:
+                st = b""                  # a hack's program without the site: no Stage Order
+            if st:
+                tail += [0] * (17 - len(tail))
+                tail[13:17] = list(st)
         cfg += [fin] + tail
+        if prog and family in finishing_moves.NCHAR:
+            try:
+                rd = finish_ready.config(prog)
+            except finish_ready.NoLoops:
+                rd = b""                  # a hack's program without the loops: the player starts at the distance only
+            if rd:
+                if len(cfg) > finish_ready.CFG_AT:
+                    raise SystemExit(f"{game.name}: {len(cfg)} config bytes before the ready loops' {finish_ready.CFG_AT}")
+                cfg += [0] * (finish_ready.CFG_AT - len(cfg)) + list(rd)
     lines.append('\t<rom index="1">')
     lines.append("\t\t<part>" + " ".join(f"{b:02X}" for b in cfg) + "</part>")
     lines.append("\t</rom>")
