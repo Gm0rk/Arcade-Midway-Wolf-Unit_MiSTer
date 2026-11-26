@@ -78,6 +78,9 @@
 #                                              level (Arcade-Midway-Wolf-Unit.sv)
 #    finishing_moves.py --check                the OSD page against the
 #                                              programs and the labels
+#    finishing_moves.py --check-edges UMK3.BIN MK3R10.BIN UMK3P.BIN
+#                                              the exact windows (EXACT) against
+#                                              the images' condition routines
 #    finishing_moves.py --check-plus UMK3.BIN PLUS.BIN
 #                                              UMK3 Plus's move conditions and
 #                                              distance windows against UMK3's
@@ -132,6 +135,7 @@ MERCY = 6
 TYPE_ORDER = [0, 1, 2, 4, 5, MERCY, 3]
 TABLES = {1: "UMK3, MK3 2.x", 2: "MK3 1.x", 3: "UMK3 Plus's own moves"}
 HOLDW = 66                      # frames a released button is held before its sequence
+BLOCK_HELD = ("HP", "LP", "HK", "LK")   # a direct release of these is held with Block (Build 85)
 
 CODE = {0: "HP", 1: "LP", 2: "BL", 3: "HK", 4: "LK", 5: "RN", 6: "U", 7: "D", 8: "L", 9: "R"}
 EVENT = ["HP", "LP", "BL", "HK", "LK", "RN", "U", "D", "L", "R"]
@@ -141,7 +145,8 @@ JOY = ("U", "D", "L", "R")
 
 # the step encoding (rtl/wunit_finish.sv): [15:13] op, [9:0] U D F B HP LP HK LK BL RN
 INPUT_BIT = {"U": 9, "D": 8, "F": 7, "B": 6, "HP": 5, "LP": 4, "HK": 3, "LK": 2, "BL": 1, "RN": 0}
-OP_TAP, OP_HOLD, OP_REL, OP_WAIT, OP_TIME, OP_DIRECT = 1, 2, 3, 4, 5, 6
+OP_TAP, OP_HOLD, OP_REL, OP_WAIT, OP_TIME, OP_DIRECT, OP_READY = 1, 2, 3, 4, 5, 6, 7
+READY = "rdy"                   # the READY step (Build 89; see direct_program())
 PROG_ROM = 2048                 # the player's step ROM (11-bit program counter)
 PRE = 16                        # frames a direct move waits before its firing input
 TAPS = 3                        # times a direct press is tapped (it stops at the first the game takes)
@@ -327,6 +332,16 @@ class Rom:
             return 0
         return (w[i + 1] | (w[i + 2] << 16)) & 0x00070070
 
+    def timed(self, c):
+        """the condition first checks how long the button was held (Build 89):
+        MOVI stamp,A0 ; CALLA elapsed ; CMPI n,A1 (the game's press time of the
+        button, the frames since)"""
+        if not self.ok(c, 8):
+            return True
+        i = self.i(c)
+        w = self.w
+        return w[i] == 0x09E0 and w[i + 3] == 0x0D5F and w[i + 6] == 0x0B41
+
     def held_dir(self, c):
         """a direction the condition wants held as the move fires"""
         if not self.ok(c, 3) or self.w[self.i(c)] != 0x0D5F:
@@ -425,7 +440,7 @@ def program(rom, e, wait=0):
     s = codes(e["seq"])
     trig = EVENT[e["event"]]
     if e["kind"] == "release":
-        return " ".join(fast + [f"hold:{trig}", f"w:{HOLDW}"] + [DIR.get(x, x) for x in s] + [f"rel:{trig}"])
+        return " ".join([READY] + fast + [f"hold:{trig}", f"w:{HOLDW}"] + [DIR.get(x, x) for x in s] + [f"rel:{trig}"])
     joy = bool(s) and s[0] in JOY
     # the history the sequence is in ends with the firing input itself
     if s and (joy == (trig in JOY)) and s[-1] == trig:
@@ -468,7 +483,7 @@ def program(rom, e, wait=0):
     if wait:
         k = out.index(T)
         out[k:k] = [f"w:{wait}"]
-    return " ".join(fast + out)
+    return " ".join([READY] + fast + out)
 
 
 def choose(rom_bytes, family):
@@ -519,16 +534,46 @@ def direct_program(rom, e):
     as 0 (see the header): the inputs the game's own conditions want, no
     sequence. A press waits PRE frames (the legacy sequence took longer
     than that), taps the firing input TAPS times and lets go of what it
-    held; a release holds its button as the sequence's would and lets go"""
+    held; a release holds its button as the sequence's would and lets go.
+    A release of an attack button (BLOCK_HELD) is held with Block (Build 85,
+    as the T Unit core's Mortal Kombat II): Block first, the button with it,
+    Block let go, then the button. A bare press is an attack, and at Close
+    range it hits the loser and ends the FINISH HIM before the release (Kano's
+    Fatality 2 and Animality, Sonya's, Jax's and Kabal's Animality, Sheeva's
+    Fatality 2, Shang Tsung's Fatality 1 and 2); with Block it is not, and the
+    game still counts the hold (the button held as long as before, 70 frames:
+    the game wants the long hold, 30 frames is refused).
+
+    Build 89, READY (rdy): the player waits there until the loser stands
+    dizzy and the winner is at the move's distance, holds the winner's
+    controls off, waits for the winner to stand and goes on SETTLE frames
+    later (rtl/wunit_finish.sv; tools/finish_ready.py). A press has it first.
+    A release charges first: it holds its button from the winner's first
+    stance in the FINISH HIM (Block with an attack button, let go after 4
+    frames, so the attack does not go in and the player can still walk; only
+    the buttons are held off), and READY comes before the release, so the
+    long hold is done while the loser is still knocked back. Block's own
+    release does not charge (the winner cannot walk while blocking): its one
+    move does not time the hold, so a short hold does"""
     trig = EVENT[e["event"]]
     T = DIR.get(trig, trig)
     if e["kind"] == "release":
-        return f"hold:{T} w:{HOLDW} rel:{T}"
+        if T in BLOCK_HELD:
+            # the button held 70 frames (4 + 4 + 4 + 56 + SETTLE), as before
+            return f"hold:BL hold:{T} w:4 rel:BL w:{HOLDW - 10} {READY} rel:{T}"
+        if T == "BL":
+            # Block's release (Jax's Fatality 1, every table): the winner cannot walk while
+            # blocking, so no charge; its condition does not time the hold (timed()), and a
+            # short one does (MAME, Build 89: 8 frames), which leaves room after an uppercut
+            if rom.timed(e["cond"]):
+                raise NoMatch(f"{CHARS[e['char']]}: a timed Block release")
+            return f"{READY} hold:{T} w:4 rel:{T}"
+        return f"hold:{T} w:{HOLDW - 2} {READY} rel:{T}"          # 4 + 64 + SETTLE
     exact = rom.held_exact(e["cond"])
     need = [b for b in MASK if exact & MASK[b] and b != T]
     dheld = rom.held_dir(e["cond"])
     hs = need + ([dheld] if dheld else [])
-    out = (["hold:" + "+".join(hs)] if hs else []) + [f"w:{PRE}"] + [T] * TAPS
+    out = [READY] + (["hold:" + "+".join(hs)] if hs else []) + [f"w:{PRE}"] + [T] * TAPS
     if hs:
         out.append("rel:" + "+".join(hs))
     return " ".join(out)
@@ -692,6 +737,9 @@ def steps(prog):
                 raise NoMatch(f"wait {n}")
             out.append((OP_WAIT << 13) | n)
             continue
+        if tok == READY:
+            out.append(OP_READY << 13)
+            continue
         op = OP_TAP
         for pre, o in (("hold:", OP_HOLD), ("rel:", OP_REL)):
             if tok.startswith(pre):
@@ -722,21 +770,96 @@ def distance(table, c, s):
     return words(*w) if w else "?"
 
 
-# The window the core lets a direct move start in (Build 50): WHERE is the
-# distances MAME measured in steps of 10, so a window's true edge lies up to
-# 9 pixels outside the first and last distance that worked (the step before
-# did not work, so the edge is not further out). The core refuses a pick
-# with the winner outside this (message 10 too close, 11 too far) and stops
-# the program if the winner leaves it; the game's own check stays the last
-# word. 30 and 310 are the ends of what was measured: no limit there.
-GATE = 9
+# The window the core lets a direct move start in. Build 50 took WHERE (measured
+# in steps of 10) and widened it by 9 pixels on each side, so that the true edge
+# was always inside: but then the core also started moves up to 9 pixels outside
+# the game's window, where the game refuses them and the firing button goes in as
+# an ordinary attack that ends the FINISH HIM (Gm0rk, Build 84: Human Smoke's
+# Fatality 2 started at 89 pixels, the game takes it to 80). Build 84 uses the
+# game's own windows, exactly (EXACT): (lowest, highest) in pixels between the
+# fighters, None no limit. Most come from the move's condition routine, its
+# MOVI lo,A5 ; MOVI hi,A6 (cond_windows(); `--check-edges` reads them out of the
+# program images again and compares), the rest were measured in MAME one pixel at
+# a time (MEASURED). Measured in MAME 0.289 for both winners, UMK3 1.2 and MK3 1.0
+# (HBMAME for UMK3 Plus): every window is exactly its code's, inclusive at both
+# ends (a move fires at lo and hi and not at lo - 1 or hi + 1), the same for
+# player 1 and player 2. A far edge beyond 310 is no limit (the fighters are never
+# more than about 304 apart), a near edge of 32 or 48 never matters (they are
+# never nearer than about 62). The core starts a move only inside its window and
+# holds the winner's own controls off while it plays (Build 84), so the fighter
+# stands where it started: no margin is needed. The Mercy (slot 6): 160 pixels in
+# UMK3 and MK3 2.x, 128 in MK3 1.x, measured (its condition has no window).
 GATE_NONE = 511
+EXACT = {
+    1: {
+        "Kano": {0: (128, 176), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Sonya": {0: (None, None), 1: (208, None), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Jax": {0: (32, 80), 1: (208, None), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Nightwolf": {0: (32, 80), 1: (160, 224), 2: (32, 80), 3: (32, 80), 4: (160, None), 5: (None, None), 6: (160, None)},
+        "Sub-Zero": {0: (128, 176), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Stryker": {0: (256, 304), 1: (32, 80), 2: (32, 80), 3: (88, 120), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Sindel": {0: (32, 80), 1: (80, 144), 2: (32, 80), 3: (None, None), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Sektor": {0: (96, 144), 1: (192, 256), 2: (32, 80), 3: (32, 80), 4: (192, None), 5: (None, None), 6: (160, None)},
+        "Cyrax": {0: (32, 80), 1: (None, None), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Kung Lao": {0: (None, None), 1: (32, 112), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Kabal": {0: (96, 224), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Sheeva": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Shang Tsung": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (112, 160), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Liu Kang": {0: (None, None), 1: (None, None), 2: (32, 80), 3: (88, 144), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Smoke": {0: (208, None), 1: (112, 160), 2: (32, 80), 4: (208, None), 5: (None, None), 6: (160, None)},
+        "Kitana": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (72, 112), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Jade": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Mileena": {0: (240, None), 1: (32, 80), 2: (32, 80), 3: (32, 80), 4: (None, None), 5: (None, None), 6: (160, None)},
+        "Scorpion": {0: (32, 80), 1: (160, 224), 2: (32, 80), 3: (32, 80), 4: (None, 112), 5: (None, None), 6: (160, None)},
+        "Reptile": {0: (160, 224), 1: (96, 128), 2: (32, 80), 3: (32, 80), 4: (None, 112), 5: (None, None), 6: (160, None)},
+        "Ermac": {0: (96, 192), 1: (48, 80), 2: (32, 80), 6: (160, None)},
+        "Classic Sub-Zero": {0: (32, 80), 2: (32, 80), 6: (160, None)},
+        "Human Smoke": {1: (48, 80), 2: (32, 80), 5: (None, None), 6: (160, None)},
+    },
+    2: {
+        "Kano": {0: (128, 176), 1: (32, 80), 2: (32, 80), 3: (32, 80), 5: (None, None), 6: (128, None)},
+        "Sonya": {0: (None, None), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Jax": {0: (32, 80), 1: (208, None), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Nightwolf": {0: (32, 80), 1: (160, 224), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Sub-Zero": {0: (128, 176), 1: (32, 80), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Stryker": {0: (256, 304), 1: (32, 80), 2: (32, 80), 3: (88, 120), 6: (128, None)},
+        "Sindel": {0: (32, 80), 1: (80, 144), 2: (32, 80), 3: (None, None), 6: (128, None)},
+        "Sektor": {0: (96, 144), 1: (192, 256), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Cyrax": {0: (32, 80), 1: (None, None), 2: (32, 80)},
+        "Kung Lao": {0: (None, None), 1: (32, 112), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Kabal": {0: (96, 224), 1: (None, None), 2: (32, 80), 6: (128, None)},
+        "Sheeva": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (32, 80), 6: (128, None)},
+        "Shang Tsung": {0: (32, 80), 1: (32, 80), 2: (32, 80), 3: (112, 160), 6: (128, None)},
+        "Liu Kang": {0: (None, None), 1: (None, None), 2: (32, 80), 3: (88, 144), 6: (128, None)},
+        "Smoke": {3: (160, None), 6: (128, None)},
+    },
+    3: {"Ermac": {3: (32, 68), 4: (160, None), 5: (None, None)},
+        "Classic Sub-Zero": {1: (32, 80), 4: (None, 112), 5: (None, None)},
+        "Human Smoke": {0: (160, 224), 4: (None, None)}},
+}
+# the windows that are not a condition routine's MOVI lo,A5 / MOVI hi,A6 (none
+# there): measured one pixel at a time in MAME (Build 84), both winners. Kabal's
+# Animality, a held-button move, first fired in the harness in Build 85 (the
+# button held with Block, direct_program()): 80 and nearer, not 81
+MEASURED = {
+    1: {("Nightwolf", 4), ("Sektor", 4), ("Smoke", 4), ("Scorpion", 4), ("Reptile", 4), ("Kabal", 3)},
+    2: set(),
+    3: {("Ermac", 4), ("Classic Sub-Zero", 4)},
+}
+
+
+def exact(table, c, s):
+    """(lowest, highest) pixels the game takes the move at (None: no limit)"""
+    if table == 3 and s in EXACT[3].get(CHARS[c], {}):
+        return EXACT[3][CHARS[c]][s]
+    return EXACT[1 if table == 3 else table][CHARS[c]][s]
 
 
 def gate(table, c, s):
-    """(lowest, highest) distance in pixels the core lets the move start at"""
-    near, far = where(table, c, s)
-    return (0 if near <= 30 else near - GATE, GATE_NONE if far >= 310 else far + GATE)
+    """(lowest, highest) distance in pixels the core lets the move start at: the
+    game's own window (EXACT); 0 no lower limit, GATE_NONE no upper limit"""
+    lo, hi = exact(table, c, s)
+    return (lo or 0, GATE_NONE if hi is None else hi)
 
 
 # UMK3 Plus (Builds 72-73). Its move conditions are UMK3's code: each of its 149
@@ -750,12 +873,9 @@ def gate(table, c, s):
 # to 68 pixels and not at 69 (14 moves one pixel at a time, the rest in steps
 # of 10), and every other move at every distance of WHERE and not outside it
 # (within the steps of 10). WHERE is the first and last distance of a window
-# that worked, so the true edge is up to 9 pixels beyond (GATE): the stock sets'
-# gate allows that much more than the game does, and a move started there is
-# refused and goes in as an ordinary attack. Plus's gate has no margin: WHERE
-# itself, and PLUS_FAR for the Close moves (config flag FLAG_GATE, `fd_plus`
-# in rtl/wunit_finish.sv taking the margin off again), so a Plus move starts
-# only where the game takes it and waits for the winner to stand in range.
+# that worked. Build 84: Plus's windows are the exact ones (EXACT) as for every
+# set, with PLUS_FAR for the Close moves (`fd_plus` and `plus_close_q` in
+# rtl/wunit_finish.sv), which HBMAME confirmed one pixel at a time.
 PLUS_FAR = 68
 PLUS_CLOSE = {
     "Kano": (1, 2, 3), "Sonya": (2, 3), "Jax": (0, 2, 3), "Nightwolf": (0, 2, 3),
@@ -791,11 +911,10 @@ def plus_close(table, c, s):
 
 def gate_plus(table, c, s):
     """(lowest, highest) distance in pixels the core lets a move of UMK3 Plus
-    start at: WHERE as measured, with no margin, and the far edge of Plus's
-    Close moves at PLUS_FAR"""
-    near, far = where(table, c, s)
-    return (0 if near <= 30 else near,
-            PLUS_FAR if plus_close(table, c, s) else GATE_NONE if far >= 310 else far)
+    start at: the exact window (gate()), and the far edge of Plus's Close moves
+    at PLUS_FAR"""
+    lo, hi = gate(table, c, s)
+    return (lo, PLUS_FAR if plus_close(table, c, s) else hi)
 
 
 # the moves' names on the OSD and the Move List window. The game does not
@@ -830,7 +949,7 @@ def notation(prog):
     through what follows, let go at the end; a comma lets go before the
     rest, and +X after a tap there is what stays held; X+Y alone presses Y
     with X held"""
-    toks = [t for t in prog.split() if not t.startswith(("w:", "t:"))]
+    toks = [t for t in prog.split() if not t.startswith(("w:", "t:")) and t != READY]
     out, held, i = [], [], 0
     while i < len(toks):
         t = toks[i]
@@ -894,10 +1013,22 @@ def label(programs, table, c, s):
 BLANK_ABOVE_NOTE = OSD_ROWS - 9 - 1
 
 
+def charges(direct):
+    """the direct program holds its button before its READY (a release:
+    direct_program())"""
+    toks = direct.split()
+    return READY in toks and toks[0] != READY
+
+
 def full_steps(legacy, direct, watch):
     """a move's steps in the core: DIRECT n (n: the direct steps and their
     END; bit 8 asks the player to watch for the game taking the move),
-    the direct steps, END, the sequence, END"""
+    the direct steps, END, the sequence, END. Build 89: where both start
+    with READY (not a charge) the one READY goes before DIRECT, for both"""
+    lt, dt = legacy.split(), direct.split()
+    if lt[:1] == [READY] and dt[:1] == [READY]:
+        d = steps(" ".join(dt[1:]))
+        return [OP_READY << 13, (OP_DIRECT << 13) | (watch << 8) | len(d)] + d + steps(" ".join(lt[1:]))
     d = steps(direct)
     return [(OP_DIRECT << 13) | (watch << 8) | len(d)] + d + steps(legacy)
 
@@ -967,7 +1098,16 @@ def vh(programs, directs):
         if t == 3:
             idx = c * 8 + s
             L.append(f"\t\t9'h{idx:03X}: plus_only_q <= 1'b1;  // {CHARS[c]}, {SLOTS[s]}")
-    L += ["\t\tdefault: plus_only_q <= 1'b0;", "\tendcase", "end", ""]
+    L += ["\t\tdefault: plus_only_q <= 1'b0;", "\tendcase", "end", "",
+          "// Build 89: the direct program charges (holds its button before its READY: tools/finishing_moves.py",
+          "// direct_program()); the player starts it once the winner has stood, not when the loser is dizzy",
+          "always @(posedge clk) begin",
+          "\tcase (idx_a)"]
+    for (t, (c, s)), a in sorted(start.items(), key=lambda x: ((x[0][0] == 2) * 256 + x[0][1][0] * 8 + x[0][1][1])):
+        if charges(directs[t][(c, s)]):
+            idx = (t == 2) * 256 + c * 8 + s
+            L.append(f"\t\t9'h{idx:03X}: chg_q <= 1'b1;  // {CHARS[c]}, {SLOTS[s]}")
+    L += ["\t\tdefault: chg_q <= 1'b0;", "\tendcase", "end", ""]
     # the steps as a ROM in block RAM (step <= prog_rom[pc]): read straight
     # from the program counter, not through a case statement's logic
     depth = 1 << max(1, (len(words) - 1).bit_length())
@@ -1411,6 +1551,50 @@ def cond_windows(img, start):
     return sorted(out, key=lambda x: (x[0] or 0, x[1] or 0))
 
 
+def check_edges(roms, chars=None):
+    """EXACT against the program images' own conditions: [] if every move whose
+    condition routine has one window (cond_windows(): MOVI lo,A5 ; MOVI hi,A6)
+    has exactly that one in EXACT (a far edge of 310 or more as no limit, a near
+    edge of 30 or less as none), and every move whose condition has none is
+    either a no-limit move or one of MEASURED (or the Mercy). roms: {table:
+    image bytes}, table 1 a UMK3 or MK3 2.x image, 2 an MK3 1.x one, 3 UMK3
+    Plus's (its own moves; its others are table 1's with PLUS_FAR for the Close
+    moves, which check_plus() looks at). chars: the characters to look at (an
+    MK3 2.x image as table 1: its 15)"""
+    import tms34010_dis as dis
+    err = []
+    progs = core_programs()
+    for t, rom in sorted(roms.items()):
+        family = "mk3" if t == 2 else "umk3"
+        r, ents, by = choose(rom, family)
+        img = dis.Image(rom[:0x100000])
+        keys = sorted(progs[t]) if t != 3 else PLUS_EXTRAS
+        for (c, s) in keys:
+            if chars is not None and c not in chars:
+                continue
+            want = exact(t, c, s)
+            if (c, s) not in by:
+                if t != 3:
+                    err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: no entry in the image")
+                elif want != (None, None):
+                    err.append(f"table 3 {CHARS[c]} {SLOTS[s]}: no condition to read, but a window {want}")
+                continue
+            w = cond_windows(img, ents[by[(c, s)]]["cond"])
+            if len(w) == 1:
+                lo, hi = w[0]
+                got = (lo or None, hi if hi is not None and hi < 310 else None)
+                if want != got:
+                    err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: the condition's window {w[0]}, EXACT {want}")
+                if (CHARS[c], s) in MEASURED.get(t, set()):
+                    err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: in MEASURED, but its condition has a window {w[0]}")
+            elif not w:
+                if s != MERCY and want != (None, None) and (CHARS[c], s) not in MEASURED.get(t, set()):
+                    err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: no window in its condition, EXACT {want}, not in MEASURED")
+            else:
+                err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: several windows {w}")
+    return err
+
+
 def check_plus(umk3_rom, plus_rom):
     """UMK3 Plus's distance windows against the core's: [] if every direct
     move of Plus has UMK3's condition routine (same address) with UMK3's
@@ -1616,10 +1800,18 @@ def check_core():
         if pcl[t] != pwant:
             err.append(f"table {t}: the core marks {sorted(pcl[t] ^ pwant)} differently for Plus (Close moves ending at {PLUS_FAR} pixels)")
     src = open(FIN, encoding="utf-8").read()
-    for lp_name, lp_want in (("PLUS_HI", PLUS_FAR), ("MARGIN", GATE)):
+    for lp_name, lp_want in (("PLUS_HI", PLUS_FAR),):
         m = re.search(r"localparam\s+\[8:0\]\s+" + lp_name + r"\s*=\s*9'd(\d+);", src)
         if not m or int(m.group(1)) != lp_want:
             err.append(f"rtl/wunit_finish.sv: {lp_name} is {m and m.group(1)}, expected {lp_want}")
+    if re.search(r"localparam\s+\[8:0\]\s+MARGIN\b", src):
+        err.append("rtl/wunit_finish.sv: MARGIN is back (Build 84: the windows are exact)")
+    for t in (1, 2, 3):
+        for (c, s) in programs[t]:
+            try:
+                exact(t, c, s)
+            except KeyError:
+                err.append(f"table {t} {CHARS[c]} {SLOTS[s]}: no exact window (EXACT)")
     if err_link:
         err.append(err_link)
     ml_want = [re.sub(r'^"|",$', "", l) for l in move_list_lines()]
@@ -1780,7 +1972,13 @@ def mame(args):
                        FM_UMK3="1" if family == "umk3" else "0", FM_P1=str(c if winner == 1 else 0),
                        FM_P2=str(c if winner == 2 else 0), FM_STAGE="a", FM_WINNER=str(winner),
                        FM_LEAD=opt.get("--lead", "0" if "--rtl" in opt else "10"),
-                       FM_MERCY=programs.get((c, MERCY), "hold:RN w:66 D D rel:RN"))
+                       FM_MERCY=programs.get((c, MERCY), "rdy hold:RN w:66 D D rel:RN"))
+            if "--cfg" in opt:
+                # Build 89: the MRA's dizzy and stance loops (bytes 1056-1061) for the harness's READY
+                cb = open(opt["--cfg"], "rb").read()
+                if len(cb) >= 1062 and any(cb[1056:1062]):
+                    env["FM_DIZZY"] = f"{ROM_BIT + ((cb[1056] | cb[1057] << 8 | (cb[1058] & 7) << 16) << 4):08X}"
+                    env["FM_STANCE"] = f"{ROM_BIT + ((cb[1059] | cb[1060] << 8 | (cb[1061] & 7) << 16) << 4):08X}"
             subprocess.run([wtunit, sset, "-rompath", romdir, "-state_directory", tmp, "-nvram_directory", tmp,
                             "-cfg_directory", tmp, "-video", "none", "-sound", "none", "-nothrottle",
                             "-skip_gameinfo", "-autoboot_script", lua], env=env, capture_output=True)
@@ -1908,11 +2106,82 @@ def windows(root, sset, table, old=None, write=False):
     return rows
 
 
+def ready_test(args):
+    """--ready WTUNIT ROMDIR SET OUTDIR --cfg MRA_CONFIG_FILE [--last punch|upper|sweep]
+    [--winner 2] [--chars N,..] [--slots N,..] [--target mid|far]: Build 89's READY played in
+    MAME with a player who walks (tools/lua/finishing_moves.lua FM_SCENARIO=r): the last
+    round's one hit is --last, and from the FINISH HIM on the player walks to the move's
+    distance (the middle of its window; far: its far edge less 5, or 300) while the core's
+    player lets it. The direct programs with the MRA's sites; not the Animality (it needs a
+    Mercy first). Prints a line a move: what the game did, the distance, the frames from the
+    FINISH HIM to the end of the program"""
+    import subprocess
+    import tempfile
+    wtunit, romdir, sset, outdir = args[:4]
+    opt = dict(zip(args[4::2], args[5::2]))
+    family, kst, table = SETS[sset]
+    winner = int(opt.get("--winner", "1"))
+    cb = open(opt["--cfg"], "rb").read()
+    plus = bool(cb[15] & FLAG_PLUS)
+    sites, _ = parse_direct(cb[15:]) or ({}, False)
+    dirs = {k: (p, table) for k, p in core_directs()[table].items()}
+    if plus:
+        dirs.update({k: (p, 3) for k, p in core_directs()[3].items()})     # UMK3 Plus's own 8 moves (table 3)
+    chars = [int(x) for x in opt["--chars"].split(",")] if "--chars" in opt else range(NCHAR[family])
+    slots = [int(x) for x in opt["--slots"].split(",")] if "--slots" in opt else [0, 1, 2, 4, 5, MERCY]
+    last = opt.get("--last", "punch")
+    lua = os.environ.get("FM_LUA") or os.path.join(REPO, "tools", "lua", "finishing_moves.lua")
+    diz = ROM_BIT + ((cb[1056] | cb[1057] << 8 | (cb[1058] & 7) << 16) << 4)
+    stn = ROM_BIT + ((cb[1059] | cb[1060] << 8 | (cb[1061] & 7) << 16) << 4)
+    bad = 0
+    for c in chars:
+        d = os.path.join(outdir, f"{sset}_{last}_{c}")
+        os.makedirs(d, exist_ok=True)
+        lines = []
+        for (cc, s), (p, tt) in sorted(dirs.items()):
+            if cc != c or s not in slots or (c, s) not in sites:
+                continue
+            lo, hi = gate_plus(tt, c, s) if plus else gate(tt, c, s)
+            if opt.get("--target") == "far":
+                tgt = min(hi - 5, 300) if hi != 511 else 300
+            else:
+                tgt = (max(lo, 30) + min(hi, 310)) // 2
+            lines.append(f"c{c}s{s} {'m' if s == MERCY else 'f'} {tgt},{lo},{hi},{sites[(c, s)]} {p}")
+        if not lines:
+            continue
+        open(os.path.join(d, "tests.txt"), "w").write("\n".join(lines) + "\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, FM_TESTS=os.path.join(d, "tests.txt"), FM_OUT=d, FM_KSTATE=f"{kst:x}",
+                       FM_UMK3="1" if family == "umk3" else "0", FM_P1=str(c if winner == 1 else 0),
+                       FM_P2=str(c if winner == 2 else 0), FM_STAGE="a", FM_WINNER=str(winner),
+                       FM_READY="1", FM_LAST=last, FM_DIZZY=f"{diz:08X}", FM_STANCE=f"{stn:08X}")
+            subprocess.run([wtunit, sset, "-rompath", romdir, "-state_directory", tmp, "-nvram_directory", tmp,
+                            "-cfg_directory", tmp, "-video", "none", "-sound", "none", "-nothrottle",
+                            "-skip_gameinfo", "-autoboot_script", lua], env=env, capture_output=True)
+        res = open(os.path.join(d, "results.txt")).read().split("\n") if os.path.exists(os.path.join(d, "results.txt")) else []
+        for r in res:
+            v = r.split()
+            if len(v) == 6 and v[0].startswith("c"):
+                cs = re.match(r"c(\d+)s(\d+)", v[0])
+                c2, s2 = int(cs.group(1)), int(cs.group(2))
+                ok = v[3] == "revived" if s2 == MERCY else v[3].startswith("type")
+                bad += not ok
+                print(f"{sset} {last:5s} {CHARS[c2]:16s} {SLOTS[s2]:15s} target {v[2]:>3s}: {v[3]:8s} at {v[4]:>3s}, "
+                      f"{v[5]:>3s} frames" + ("" if ok else "  <- NOT TAKEN"))
+            elif r and r != "done":
+                print(f"{sset} {last} {CHARS[c]}: {r}")
+                bad += 1
+    print(f"{sset} {last}: {bad} moves not taken")
+    return bad
+
+
 def main():
     a = sys.argv[1:]
     if a[:1] == ["--mame"] and len(a) >= 5:
         mame(a[1:])
         return
+    if a[:1] == ["--ready"] and len(a) >= 5:
+        sys.exit(1 if ready_test(a[1:]) else 0)
     if a[:1] == ["--write"] and len(a) == 4:
         roms = {1: (open(a[1], "rb").read(), "umk3"), 2: (open(a[2], "rb").read(), "mk3")}
         programs = {t: rom_moves(*roms[t]) for t in roms}
@@ -1932,6 +2201,11 @@ def main():
     if a == ["--check"]:
         err = check_core()
         print("core: " + ("OK" if not err else "; ".join(err)))
+        sys.exit(1 if err else 0)
+    if len(a) == 4 and a[0] == "--check-edges":
+        roms = {1: open(a[1], "rb").read(), 2: open(a[2], "rb").read(), 3: open(a[3], "rb").read()}
+        err = check_edges(roms)
+        print(f"exact windows: {sum(len(progs) for t, progs in core_programs().items() if t in (1, 2)) + len(PLUS_EXTRAS)} moves, " + ("OK" if not err else "; ".join(err)))
         sys.exit(1 if err else 0)
     if len(a) == 3 and a[0] == "--check-plus":
         err, n, c = check_plus(open(a[1], "rb").read(), open(a[2], "rb").read())
