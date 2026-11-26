@@ -21,7 +21,9 @@
 --            second FINISH HIM
 --   distances  comma list, pixels between the fighters' X positions
 --   program    as rtl/wunit_finish_moves.vh lists them (U D F B HP LP HK LK
---              BL RN, a+b together, hold:x, rel:x, w:frames, t:on/off; tapped
+--              BL RN, a+b together, hold:x, rel:x, w:frames, t:on/off, rdy (Build
+--              89: waits for the loser dizzy and the winner standing when
+--              FM_DIZZY and FM_STANCE give the loops, then 2 frames); tapped
 --              4 frames, 4 apart), or one token a frame, r:IN0.IN1 in hex, as
 --              sim/finish prints what the core's player holds. For direct
 --              finishers (the core's read patch) sim/finish -cfg also says
@@ -125,7 +127,17 @@ for _, f in pairs(machine.ioport.ports[":IN2"].fields) do coin[f.mask] = f end
 local dump = env("FM_DUMP") and io.open(env("FM_DUMP"), "w")
 local dprev = {}
 local function dump_frame(frame)
-	local words = { kst, fhv, ftv, pb[1], pb[1] + 1, pb[1] + 6, pb[1] + 9, pb[1] + 12, pb[2], pb[2] + 1, pb[2] + 6, pb[2] + 9, pb[2] + 12 }
+	local words = { kst, fhv, ftv, pb[1], pb[1] + 1, pb[1] + 4, pb[1] + 5, pb[1] + 6, pb[1] + 9, pb[1] + 12,
+		pb[2], pb[2] + 1, pb[2] + 4, pb[2] + 5, pb[2] + 6, pb[2] + 9, pb[2] + 12 }
+	-- Build 89: the fighters' processes' resume addresses (process words 0Eh-0Fh)
+	for p = 1, 2 do
+		local q = rd(pb[p] + 4) | (rd(pb[p] + 5) << 16)
+		if q >= 0x01000000 and q < 0x01400000 then
+			q = (q - 0x01000000) >> 4
+			words[#words + 1] = q + 0x0E
+			words[#words + 1] = q + 0x0F
+		end
+	end
 	for _, w in ipairs(words) do
 		local v = rd(w)
 		if dprev[w] ~= v then
@@ -147,9 +159,11 @@ local function release_all() for p = 1, 2 do for _, f in pairs(fields[p]) do f:s
 -- FM_TRACE=file: a line a frame while a move is played, "frame fh type e1 e2 x1 x2"
 local trace = env("FM_TRACE") and io.open(env("FM_TRACE"), "w")
 local tracing = false
+local each_frame = nil          -- FM_SCENARIO=r: the player walking, called every frame
 local function wait(n)
 	for _ = 1, n do
 		coroutine.yield()
+		if each_frame then each_frame() end
 		if trace and tracing then
 			trace:write(string.format("%d %d %d %d %d %d %d %04X %04X\n", frame, rd(fhv), rd(ftv), energy(1), energy(2), xpos(1), xpos(2),
 				machine.ioport.ports[":IN0"]:read(), machine.ioport.ports[":IN1"]:read()))
@@ -168,6 +182,15 @@ local function tap(p, keys)
 	wait(t_off)
 end
 local function upto(f) while frame < f do coroutine.yield() end end
+-- a fighter's process's resume address (process words 0Eh-0Fh; the process: player block words 4-5)
+local diz_a = env("FM_DIZZY") and tonumber(env("FM_DIZZY"), 16)
+local stn_a = env("FM_STANCE") and tonumber(env("FM_STANCE"), 16)
+local function resume(p)
+	local q = rd(pb[p] + 4) | (rd(pb[p] + 5) << 16)
+	if q < 0x01000000 or q >= 0x01400000 then return nil end
+	q = (q - 0x01000000) >> 4
+	return rd(q + 0x0E) | (rd(q + 0x0F) << 16)
+end
 
 -- a program, for player p (F and B by the side the opponent is on)
 local function do_move(p, prog)
@@ -192,7 +215,13 @@ local function do_move(p, prog)
 		local pw, pf = tok:match("^p:(%x+):(%d)$")
 		local h, r, w = tok:match("^hold:(.+)$"), tok:match("^rel:(.+)$"), tok:match("^w:(%d+)$")
 		local tn, tf = tok:match("^t:(%d+)/(%d+)$")
-		if tok == "p:off" then
+		if tok == "rdy" then
+			-- Build 89, READY: the loser dizzy and the winner standing (FM_DIZZY, FM_STANCE: the two
+			-- loops' resume addresses, hex, tools/finish_ready.py; without them only the 2 frames)
+			local n = 0
+			while (diz_a and resume(3 - p) ~= diz_a or stn_a and resume(p) ~= stn_a) and n < 300 do wait(1) n = n + 1 end
+			wait(2)
+		elseif tok == "p:off" then
 			patch_off()
 		elseif pw then
 			patch_on(tonumber(pw, 16))
@@ -244,7 +273,7 @@ local function place(d)
 	wr(obj(winner) + 9, xpos(l) - s * d)
 end
 
-local function win_round(w)
+local function win_round(w, last)
 	local l = 3 - w
 	while rd(kst) ~= 2 do wait(1) end
 	wait(10)
@@ -252,9 +281,15 @@ local function win_round(w)
 	local n = 0
 	while energy(l) > 0 and n < 900 do
 		local dx = xpos(l) - xpos(w)
-		if math.abs(dx) > 60 then
+		if math.abs(dx) > (last and 72 or 60) then
 			local k = dx > 0 and "R" or "L"
 			set(w, k, true) wait(1) set(w, k, false)
+		elseif last == "upper" then
+			-- FM_SCENARIO=r: the round's one hit an uppercut (D + HP) or a sweep (B + HK)
+			set(w, "D", true) wait(3) tap(w, {"HP"}) wait(2) set(w, "D", false)
+		elseif last == "sweep" then
+			local b = dx > 0 and "L" or "R"
+			set(w, b, true) wait(1) tap(w, {"HK"}) set(w, b, false)
 		else
 			tap(w, {"HP"})
 		end
@@ -338,6 +373,109 @@ local function run(t, st)
 	end
 end
 
+-- FM_SCENARIO=r (Build 89): the core's player as it goes from the FINISH HIM on, with a
+-- player who walks. FM_TESTS lines "id kind target,lo,hi,site program" (site: the move's
+-- frame limit word, decimal, 0 none; program: a direct program as the vh lists it); kind f
+-- or m as for the other tests, the last round's one hit FM_LAST (punch, upper, sweep).
+-- From the FINISH HIM the player (this script) walks to the target distance while the core
+-- lets it; the core's player starts a move that is not a charge once the loser stands dizzy
+-- (FM_DIZZY) and the winner is in the window lo-hi (it holds the controls from then on), a
+-- charge once the winner has stood (FM_STANCE); 10 frames later the program, with READY as
+-- the core has it (the loser dizzy and the winner in the window, the controls held, the winner
+-- standing or holding Block, 2 frames). Results: "id last target outcome distance frames"
+-- (frames: from the FINISH HIM to the program's end).
+local function run_ready(t, st)
+	local target, lo, hi, site = t.dists[1], t.dists[2], t.dists[3], t.dists[4]
+	local l = 3 - winner
+	patch_off()
+	machine:load(st) wait(2)
+	wr(ftv, 0)
+	release_all()
+	local f0 = frame
+	local toks = {}
+	for x in t.prog:gmatch("%S+") do toks[#toks + 1] = x end
+	local chg = toks[1] ~= "rdy"
+	local take, seen, held_bl = false, false, false
+	local function dist() return math.abs(xpos(1) - xpos(2)) end
+	local function inwin() local d = dist() return d >= lo and (hi == 511 or d <= hi) end
+	each_frame = function()
+		if resume(winner) == stn_a then seen = true end
+		if take then set(winner, "L", false) set(winner, "R", false) return end
+		local fwd = xpos(l) > xpos(winner) and "R" or "L"
+		local back = fwd == "R" and "L" or "R"
+		local d = dist()
+		set(winner, fwd, d > target + 3)
+		set(winner, back, d < target - 3)
+	end
+	local n = 0
+	while rd(fhv) == 3 and n < 400 and not ((chg and seen) or (not chg and resume(l) == diz_a and inwin())) do
+		wait(1) n = n + 1
+	end
+	if rd(fhv) ~= 3 or n >= 400 then
+		each_frame = nil
+		release_all()
+		say(string.format("%s %s %d never %d %d", t.id, env("FM_LAST") or "punch", target, dist(), frame - f0))
+		return
+	end
+	if not chg then take = true end
+	wait(10)
+	if site > 0 then patch_on(site) watching = t.kind ~= "m" end
+	aborted = false
+	t_on, t_off = 4, 4
+	for _, tok in ipairs(toks) do
+		if aborted then break end
+		local fwd = xpos(l) > xpos(winner) and "R" or "L"
+		local function key(k)
+			if k == "F" then return fwd end
+			if k == "B" then return fwd == "R" and "L" or "R" end
+			return k
+		end
+		local h, r, w = tok:match("^hold:(.+)$"), tok:match("^rel:(.+)$"), tok:match("^w:(%d+)$")
+		if tok == "rdy" then
+			n = 0
+			while rd(fhv) == 3 and n < 400 and not (resume(l) == diz_a and inwin()) do wait(1) n = n + 1 end
+			take = true
+			n = 0
+			while rd(fhv) == 3 and n < 100 and not (resume(winner) == stn_a or held_bl) do wait(1) n = n + 1 end
+			wait(2)
+		elseif w then
+			wait(tonumber(w))
+		elseif h or r then
+			for k in (h or r):gmatch("[^+]+") do
+				set(winner, key(k), h ~= nil)
+				if k == "BL" then held_bl = h ~= nil end
+			end
+			wait(t_off)
+		else
+			local keys = {}
+			for k in tok:gmatch("[^+]+") do keys[#keys + 1] = key(k) end
+			tap(winner, keys)
+		end
+	end
+	local d = dist()
+	local fr = frame - f0
+	each_frame = nil
+	release_all()
+	patch_off()
+	watching, aborted = false, false
+	say(string.format("%s %s %d %s %d %d", t.id, env("FM_LAST") or "punch", target, outcome(l), d, fr))
+end
+
+local function setup_last(plan, name, last)
+	machine:load("sel") wait(2)
+	fought = false
+	for i = 1, #plan do
+		if not win_round(tonumber(plan:sub(i, i)), i == #plan and last or nil) then
+			say(string.format("setup failed %s round %d: energies %X %X, X %d %d, state %X", plan, i, energy(1), energy(2), xpos(1), xpos(2), rd(kst)))
+			return false
+		end
+	end
+	release_all()
+	wait_finish()
+	machine:save(name) wait(2)
+	return true
+end
+
 local function main()
 	-- power-on to the fighter select (frames as MAME's frame notifier
 	-- counts them): two credits each, both players in, both pick
@@ -379,6 +517,17 @@ local function main()
 	local need = {}
 	for _, t in ipairs(tests) do need[t.kind] = true end
 	local w = winner
+	if env("FM_READY") == "1" then
+		local last = env("FM_LAST") or "punch"
+		if need.f and setup_last(w == 1 and "11" or "22", tag .. "rf", last) then
+			for _, t in ipairs(tests) do if t.kind == "f" then run_ready(t, tag .. "rf") end end
+		end
+		if need.m and setup_last(w == 1 and "121" or "212", tag .. "rm", last) then
+			for _, t in ipairs(tests) do if t.kind == "m" then run_ready(t, tag .. "rm") end end
+		end
+		say("done")
+		return
+	end
 	if need.f and setup(w == 1 and "11" or "22", tag .. "f") then
 		for _, t in ipairs(tests) do if t.kind == "f" then run(t, tag .. "f") end end
 	end
