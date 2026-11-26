@@ -123,7 +123,7 @@ NOT_IN = {
 
 def doc_table(game):
 	"""The Cheats table of a game's page (docs/*.md) as Markdown lines: the menu name, the
-	MAME cheat it comes from, the kind (On: works while it is on; Once: acts once when it
+	MAME cheat it comes from ("none (the core's own)" for a cheat that has no MAME cheat), the kind (On: works while it is on; Once: acts once when it
 	is switched on) and the sets that do not have it."""
 	sets = GAME_SETS[game]
 	label = dict(sets)
@@ -140,7 +140,10 @@ def doc_table(game):
 		if len(kinds) != 1:
 			raise ValueError(f'{n}: both kinds of unit')
 		desc, opt = MAME_NAMES[game][n]
-		mame = 'same' if desc == n and opt is None else desc if opt is None else f'{desc}: ' + (n.split(': ', 1)[1] if ': ' in n else 'Enabled')
+		if desc is None:
+			mame = "none (the core's own)"
+		else:
+			mame = 'same' if desc == n and opt is None else desc if opt is None else f'{desc}: ' + (n.split(': ', 1)[1] if ': ' in n else 'Enabled')
 		lack = frozenset(label[s] for s, _ in sets if s not in have)
 		notin = '-' if not lack else NOT_IN.get(lack) or ', '.join(sorted(lack))
 		rows.append(f'| {n} | {mame} | {kinds.pop()} | {notin} |')
