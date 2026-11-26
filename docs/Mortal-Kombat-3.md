@@ -37,7 +37,7 @@ Auto Finishing Moves, Fixed AI Difficulty, Sound Options and Cheats (15 on rev 2
 | Kombat Kodes | 19 kodes entered on the VS screen: 12 Fight, 4 Round 1 Winner Battles (Motaro, Shao Kahn, Noob Saibot, Smoke) and 3 Messages, all on the Fight and Messages page. Pick one in a two-player game and the core presses the buttons at the next VS screen. Clear Kombat Kode, on the Kombat Kodes page, drops a kode that is still waiting | Extras, Kombat Kodes |
 | Ultimate Kombat Kode | Smoke (10902-22234), entered on the game-over screen; Smoke becomes playable and the game keeps it in its CMOS | Extras, Kombat Kodes |
 | Move List | Each fighter's special moves with Shang Tsung's morphs, and their finishing moves with the input and the distance to stand at, over the MK3 logo; the game waits while it is up, and left and right choose the fighter. Shows the revision's own moves (2.x or 1.x) | Extras |
-| Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the winner stands at the move's distance, the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality, Friendship, Babality, the Mercy (entered for whoever won; Cyrax has none on MK3 1.x) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
+| Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the loser stands dizzy and the winner at the move's distance (Build 89), the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality, Friendship, Babality, the Mercy (entered for whoever won; Cyrax has none on MK3 1.x) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
 | Fixed AI Difficulty | Holds the CPU opponent at one of the game's ten levels, 0 (easiest) to 9, from the first fight to the last; Off (the default) is the game's own curve, which gets harder as you win. Set it before you press Start | Extras |
 | Sound Options | Attract Sound: Default or Always On. The game turns its attract mode's sound down for good after four trips through its attract screens (about 28 minutes), until a coin goes in; Default is the game's own way (the default), Always On keeps the sound from ever being turned down. Read at reset (the page says "Reset to Apply Changes"); needs the Attract Sound DIP (Dip Switches) On | Sound Options |
 | Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Always Play Galaxian, and on rev 2.1 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Smoke on Character Select, Smoke's Flipping Portrait, Bloody Floors and CPU Won't Avoid or Block. Off in the test menus | Extras, Cheats |
@@ -98,7 +98,7 @@ The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on
 | Smoke on Character Select | Enable Smoke On Character Select Screen | On | Rev 2.0, rev 1.0 and p4.0 |
 | Smoke's Flipping Portrait | Always See Smoke's Flipping Portrait | On | Rev 2.0, rev 1.0 and p4.0 |
 
-Rev 2.1 has all 15. Rev 2.0, 1.0 and p4.0 have 8, the ones their own MAME files have (the other seven are not in those files). Seven more MAME cheats (Select Perm Fatality Type, Finish Him/Her After Every Round, Player Takes All Damage, Ultimate Kombat Code Always Correct, Shang Tsung Easy Morph into, Attract Mode Volume Never Decreases and Easily activate the hidden EJB menu) are not offered. Infinite Time, Hit Anywhere, Animality Needs No Mercy, Smoke on Character Select, Smoke's Flipping Portrait, Bloody Floors and CPU Won't Avoid or Block change an instruction of the program ROM; the core changes it only as the CPU fetches it, so the ROM checksums see the ROM unchanged. The others change the value the game reads from its RAM, or, for the Now! cheats, write it once. P1 and P2 Drain all Energy Now! act on the energy that Infinite Energy holds, so switch Infinite Energy off to use them. All 15 switched on at once need more than 16 units, so the last ones are ignored. Every cheat was checked against MAME's own cheat engine and the core's cheat logic was run in a simulator; none has been played on hardware yet.
+Rev 2.1 has all 15. Rev 2.0, 1.0 and p4.0 have 8, the ones their own MAME files have (the other seven are not in those files). Seven more MAME cheats (Select Perm Fatality Type, Finish Him/Her After Every Round, Player Takes All Damage, Ultimate Kombat Code Always Correct, Shang Tsung Easy Morph into, Attract Mode Volume Never Decreases and Easily activate the hidden EJB menu) are not offered. Infinite Time, Hit Anywhere, Animality Needs No Mercy, Smoke on Character Select, Smoke's Flipping Portrait, Bloody Floors and CPU Won't Avoid or Block change an instruction of the program ROM; the core changes it only as the CPU fetches it, so the ROM checksums see the ROM unchanged. The others change the value the game reads from its RAM, or, for the Now! cheats, write it once. P1 and P2 Drain all Energy Now! act on the energy that Infinite Energy holds, so switch Infinite Energy off to use them. All 15 switched on at once need more than 16 units, so the last ones are ignored. Every cheat was checked against MAME's own cheat engine and the core's cheat logic was run in a simulator; none has been played on hardware yet. For the stages, see Stage Order below.
 
 ## EJB Menu
 
@@ -221,6 +221,25 @@ player 1 or 2, turned to the side the winner faces. It starts when the
 winner is the fighter you picked (the Mercy is entered for whoever won,
 whichever fighter is picked) and stands at the distance beside the move,
 so set a move, win the round and walk into place while FINISH HIM runs.
+From Build 89 the core also waits for both fighters to be ready, as a
+player at the real controls does. FINISH HIM comes up a few frames after the
+last hit, while the loser is still knocked back (after an uppercut for about
+a second and a half, across half the screen), and the winner may still be
+getting over his own hit. Before, the core entered the move as soon as the
+distance fitted, often while the loser was flying through it, and the game
+took the move as an ordinary attack. Now the core follows both fighters (the
+game's own loops for a dizzy loser and a standing fighter; the MRA says where
+they are): a move starts once the loser stands dizzy and the winner is at the
+move's distance, your controls go off then, and the move's buttons go in once
+the winner stands still. A move that has to hold its button for a while first
+(the Mercy and the ones held with Block, below) starts holding it as soon as
+the winner has got over the last hit, while you still walk the fighter into
+place (only the buttons are off), and lets go once the loser is dizzy and the
+winner at the distance; after an uppercut there would not be time for the
+hold otherwise. Jax's Fatality 1 (let go of Block) needs no long hold and
+holds Block only briefly. With an MRA from before Build 89 the core starts the
+moves as it did.
+
 With "Pause when OSD is Open" on (the default) the game waits while you
 choose. A move stays set until the game takes it or refuses it, or you pick
 "Clear the set move" at the bottom of the page ("Set finishing move
@@ -256,12 +275,21 @@ While the move waits, the OSD says why, once in each FINISH HIM:
   does not enter it there and the move stays set for the next FINISH HIM. (Not
   checked in the Plus hack, which keeps entering it.)
 - "Too close: step back" or "Too far: step closer": the winner is not at the
-  move's distance yet. The core starts the move when the winner gets there.
-  This holds for a move with a measured window (every stock set; not the Plus
-  hack, whose game code was not measured): the core's window is the
-  one MAME measured, 9 pixels wider each side, so it never holds a move back
-  that the game would take; at the very edge of a window the game can still
-  refuse one the core let through ("The game did not take the move")
+  move's distance yet (told once the loser stands dizzy). The core starts the
+  move when the winner gets there,
+  and from then on until the move is in, your own controls are off: the
+  fighter stays where the move started (Build 84). The window is the game's
+  own, to the pixel (the move's condition in the game's code, or measured in
+  MAME where the code has none), so the core starts a move only where the
+  game takes it. Up to Build 83 the window was 9 pixels wider each side, and a
+  move started there went in as an ordinary attack that ended the FINISH HIM.
+  A move whose input starts by holding a punch or kick (Kano's Fatality 2
+  and Animality, Sonya's and Jax's Animality, Sheeva's Fatality 2, Shang
+  Tsung's Fatality 1, 2 and Animality; revisions 2.0 and 2.1 also
+  Nightwolf's Fatality 2 and Kabal's Animality) is pressed with Block (let go
+  after 4 frames from Build 89, so you can still walk), so the press does not
+  hit the loser (Build 85; before it, the Close ones never
+  worked: the punch or kick ended the FINISH HIM)
 - "FINISH HIM is over: the move stays set": FINISH HIM ran out while the core
   was entering the move. If that happens, or the winner drifts out of the
   move's distance while the move is entered, the core lets go of the controls
@@ -271,11 +299,7 @@ While the move waits, the OSD says why, once in each FINISH HIM:
   Mercy of Cyrax on MK3 1.0 and p4.0; in the Plus hack, a move its game
   does not have); the move stays set for a later winner
 
-In the Plus hack the core has no measured windows and cannot tell
-when the winner is at the right distance: it starts at the winner's FINISH
-HIM and, when the game does not take the move, tries again (about twice a
-second) until the game does or FINISH HIM runs out, so stand at the distance
-and it is taken. An MRA without the move's entry in the game's table types
+An MRA without the move's entry in the game's table types
 the sequence instead; with no window to wait for, the core types it once as
 soon as FINISH HIM starts.
 
@@ -284,7 +308,7 @@ the fighters, the screen is 400 pixels wide):
 
 | Word | Where the winner stands |
 |---|---|
-| Close | next to the opponent (under about 90 pixels) |
+| Close | next to the opponent (80 pixels or nearer) |
 | Sweep | where a sweep reaches (about 90-130) |
 | Outside sweep | just out of sweep reach (about 130-165) |
 | Half screen | about a jump away (about 165-260) |
