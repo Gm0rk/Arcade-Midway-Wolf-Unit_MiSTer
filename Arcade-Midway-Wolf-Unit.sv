@@ -123,14 +123,14 @@ localparam CONF_STR = {
 	"P2-;",
 	"P2O[9],Service Menu,Off,On;",
 	// Sound Options (P5; MK3 / UMK3 and Open Ice): Attract Sound (status bit 10, read at reset; the units are the MRA's,
-	// tools/attract_sound.py), then UMK3's Scorpion - Smoke Voice Fix (not on Plus: it has no patched program copy)
+	// tools/attract_sound.py), then UMK3's Spear Voice Fix (Build 89; was Scorpion - Smoke Voice Fix, too long for the line; not on Plus: it has no patched program copy)
 	"P5O[10],Attract Sound,Default,Always On;",
 	"P5-;",
 	"P5-,Reset to Apply Changes;",
 	"H4H6P5-;",
-	"H4H6P5O[17],Scorpion - Smoke Voice Fix,Off,On;",
+	"H4H6P5O[17],Spear Voice Fix,Off,On;",
 	"H4H6P5-,  \"Get over here!\" and;",
-	"H4H6P5-,  \"Come here!\" cut off Fix;",
+	"H4H6P5-,  \"Come here!\" uncut;",
 	// MK3 / UMK3: Kombat Kodes (P3, opened from the Extras page: the links to P4 Fight and Messages, P6 Kombat Zone
 	// and, on UMK3 Plus, P7 Plus VS Kodes; then the Ultimate Kombat Kodes with their note and Clear Kombat Kode,
 	// which come after the other kodes in the string because a page lists its lines in file order and the kode
@@ -328,7 +328,10 @@ localparam CONF_STR = {
 	"P9-,required distance;",
 	// Extras (P8, every game): the lines of each game in alphabetical order. MK3 / UMK3: Auto Finishing Moves (P9),
 	// Cheats (not on a set with no cheats), Fixed AI Difficulty (status bits 116-113; the board holds the CPU level,
-	// rtl/midway_wunit.sv), Kombat Kodes (P3), Move List, Open EJB Menu. Open Ice, WWF, NBA Hangtime, Maximum Hangtime:
+	// rtl/midway_wunit.sv), Kombat Kodes (P3), Move List, Open EJB Menu. Stage Order (status bit 102: Normal, Random;
+	// not on UMK3 Plus, mask bit 4) is out of the page from Build 90 (Gm0rk: "hide the stage select order option in the
+	// osd until we can work things out more"); to put it back, its line goes here again, after Open EJB Menu's
+	// lines (H2H4P8O[102],Stage Order,Normal,Random), and st_on below. Open Ice, WWF, NBA Hangtime, Maximum Hangtime:
 	// Cheats, Fixed AI Difficulty (status bits 72-68; the MRA's call sites, rtl/wunit_cheat.sv; hidden without sites),
 	// Secret Code List (Hangtimes bit 92, Open Ice bit 110: Off / On; the window stays up until it is turned Off and
 	// left and right turn its pages), Midway Menu (Hangtimes: a trigger on bit 16, like Open EJB Menu). Rampage: Cheats.
@@ -583,6 +586,11 @@ reg         cfg_nocheat;             // the MRA has no <cheats> (MRA config byte
 reg  [18:0] cfg_at_a0, cfg_at_a1;    // the attract sound's lowering: its two words in the program ROM (MK3, UMK3, Open Ice)
 reg  [15:0] cfg_at_w0, cfg_at_w1;    // ... and the words they become (0: no unit)
 reg  [75:0] cfg_dif_a;               // Fixed AI Difficulty (Open Ice, WWF, the Hangtimes): four call sites in the program ROM, 19 bits each (0: none)
+reg  [18:0] cfg_st_a;                // Stage Order: Random (MK3, UMK3): the stage site in the program ROM (0: none), config bytes 28-30
+reg         cfg_st_kind;             // its kind (byte 30 bit 7: 0 MOVE @stage,Rd, 1 a one-word load)
+reg   [4:0] cfg_st_reg;              // its register (byte 31)
+reg   [7:0] cfg_rd [0:5];            // Build 89 (MK3, UMK3): config bytes 1056-1061, the fighters' dizzy and stance loops
+reg  [18:0] cfg_rd_diz, cfg_rd_stn;  // ... as word indexes in the program ROM (0: none; tools/finish_ready.py)
 
 // the direct finisher sites (config bytes 32 on): the low 16 bits of a
 // move's frame limit word address, and {site present, address bits 18-16}
@@ -606,6 +614,12 @@ end
 always @(posedge clk_sys) begin
 	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr == 27'd0) begin
 		// a new configuration: forget the optional bytes of the last one
+		cfg_rd[0] <= 8'd0;
+		cfg_rd[1] <= 8'd0;
+		cfg_rd[2] <= 8'd0;
+		cfg_rd[3] <= 8'd0;
+		cfg_rd[4] <= 8'd0;
+		cfg_rd[5] <= 8'd0;
 		cfg[10] <= 8'd0;
 		cfg[11] <= 8'd0;
 		cfg[12] <= 8'd0;
@@ -641,6 +655,10 @@ always @(posedge clk_sys) begin
 		cfg[ioctl_addr[5:0]]         <= ioctl_dout[7:0];
 		cfg[ioctl_addr[5:0] + 6'd1]  <= ioctl_dout[15:8];
 	end
+	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr >= 27'd1056 && ioctl_addr < 27'd1062) begin
+		cfg_rd[ioctl_addr[2:0]]        <= ioctl_dout[7:0];
+		cfg_rd[ioctl_addr[2:0] + 3'd1] <= ioctl_dout[15:8];
+	end
 
 	game_id   <= cfg[0][2:0];
 	gfx_slots <= {cfg[8], cfg[7], cfg[6], cfg[5], cfg[4], cfg[3], cfg[2], cfg[1]};
@@ -669,6 +687,11 @@ always @(posedge clk_sys) begin
 	             {cfg[39][2:0], cfg[38], cfg[37], cfg[36][2:0], cfg[35], cfg[34],
 	              cfg[33][2:0], cfg[32], cfg[31], cfg[30][2:0], cfg[29], cfg[28]} : 76'd0;
 	dif_have  <= (cfg_dif_a != 76'd0);
+	cfg_st_a    <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg[30][2:0], cfg[29], cfg[28]} : 19'd0;
+	cfg_st_kind <= cfg[30][7];
+	cfg_st_reg  <= cfg[31][4:0];
+	cfg_rd_diz  <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg_rd[2][2:0], cfg_rd[1], cfg_rd[0]} : 19'd0;
+	cfg_rd_stn  <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg_rd[5][2:0], cfg_rd[4], cfg_rd[3]} : 19'd0;
 end
 
 reg  [24:1] sd_wr_addr;
@@ -869,6 +892,17 @@ wire [4:0] dif_pick = status[72:68];
 wire       dif_ok   = (dif_pick != 5'd0) && (is_hangtime ? dif_pick <= 5'd5 : dif_pick <= 5'd10);
 wire       dif_on   = !is_mk && dif_ok && dif_have && !test_sw && !status[118];
 wire [3:0] dif_val  = dif_pick[3:0];
+
+// OSD Extras, Stage Order (MK3 / UMK3; status bit 102: Normal, Random; not on
+// UMK3 Plus, which has its own stage choice in its adjustments and no site):
+// Random gives the game a random stage at the instruction the MRA names
+// (config bytes 28-31, tools/stage_random.py), each fight, never the same
+// stage twice in a row; the game's own stages for the bosses and the other
+// special fighters stay (rtl/wunit_cheat.sv). Off in a test menu (the cheat
+// engine's enable). Kept in the core's settings, like every OSD option.
+// Build 90: hidden from the OSD and off, whatever a saved setting has in bit
+// 102 (was: is_mk && status[102]); the stage site and its MRA bytes stay.
+wire       st_on    = 1'b0;
 wire secrets_on  = (status[92] & is_hangtime) | (status[110] & is_openice);  // OSD Secret Code List: Off / On
 reg  window_on;                           // either window is up (registered: see Video)
 wire pause = pause_toggle | (OSD_STATUS & ~status[8]) | window_on;
@@ -1028,7 +1062,7 @@ end
 // top of the controls. They share status bit 16; only the game's own line
 // is shown.
 //
-// "Scorpion - Smoke Voice Fix" (UMK3, Secret Menu page; its lines are the
+// "Spear Voice Fix" (UMK3, Secret Menu page; its lines are the
 // option and a two-line note, the OSD being 32 characters wide) runs the
 // patched copy of the program ROM the MRA loads after the graphics:
 // Scorpion's "Get over here!" and "Come here!" keep their sound channel when
@@ -1188,6 +1222,7 @@ reg         fin_sel;
 reg   [2:0] fin_slot;
 reg         fin_clr_d, fin_clr;      // the Clear line (status bit 91)
 wire [15:0] fin_press0, fin_press1;
+wire [15:0] fin_mask0, fin_mask1;      // the winner's own controls, off while a finishing move plays
 wire        fin_pt_en;               // direct finishers: program ROM word fin_pt_wa reads as 0
 wire [18:0] fin_pt_wa;
 
@@ -1219,6 +1254,8 @@ wunit_finish finish
 	.ram_wa    (ram_wa),
 	.ram_wd    (ram_wd),
 	.frame     (osd_frame),
+	.rd_diz    (cfg_rd_diz),
+	.rd_stn    (cfg_rd_stn),
 	.fd_on     (cfg_fd_on),
 	.fd_only   (cfg_fd_only),
 	.fd_gate   (cfg_fd_gate),
@@ -1230,6 +1267,8 @@ wunit_finish finish
 	.fp_wa     (fin_pt_wa),
 	.press0    (fin_press0),
 	.press1    (fin_press1),
+	.mask0     (fin_mask0),
+	.mask1     (fin_mask1),
 	.info_req  (fin_info_req),
 	.info      (fin_info),
 	.menu      (fin_menu),
@@ -1259,6 +1298,11 @@ midway_wunit board
 	.dif_en         (dif_on),
 	.dif_val        (dif_val),
 	.dif_a          (cfg_dif_a),
+	.st_en          (st_on),
+	.st_umk3        (is_umk3),
+	.st_a           (cfg_st_a),
+	.st_kind        (cfg_st_kind),
+	.st_reg         (cfg_st_reg),
 	.ch_en          (!test_sw && !status[118]),   // cheats are off in a test menu, like the fixed AI level
 	.ch_clr         (rom_download),
 	.ch_dl          (ioctl_download && ioctl_index == 16'd255),
@@ -1275,8 +1319,8 @@ midway_wunit board
 	.vtiming        (vt_frame),         // 54.7 / 57 Hz frames, from the CRT stage's frame start (see wunit_crt.sv)
 	.frame_native   (board_lines),
 
-	.in0            (~(in0 | macro_press | kode_press0 | fin_press0)),
-	.in1            (~(in1 | kode_press1 | fin_press1)),
+	.in0            (~(((in0 | macro_press) & ~fin_mask0) | kode_press0 | fin_press0)),
+	.in1            (~((in1 & ~fin_mask1) | kode_press1 | fin_press1)),
 	.dsw            (dsw),
 	.in2            (~in2),
 
