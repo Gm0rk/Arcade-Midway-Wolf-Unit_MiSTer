@@ -14,6 +14,8 @@ write the same bits or are the same MAME cheat run in separate batches.
 MAME is the patched binary (the W-Unit driver is enough), ROMDIR the merged zips, CHEATDIR the
 folder with <set>.xml (the files of the MAME cheat collection, mamecheat.co.uk). No set given:
 all 24. Prints one line per batch and the number of unit failures; exit status 1 when there are any.
+The core's own cheats (MAME_NAMES gives None: UMK3's four of Build 82) have no MAME cheat to
+compare with and are left out; wolf_cheat_data.py says how they were checked.
 """
 import argparse, concurrent.futures as cf, os, shutil, subprocess, sys, tempfile
 
@@ -29,6 +31,8 @@ def batches(s):
 	groups = []
 	for name, units in D.CHEATS[s]:
 		desc = D.MAME_NAMES[D.GAME_OF[s]][name][0]
+		if desc is None:
+			continue                # the core's own cheat: no MAME cheat to compare with
 		for g in groups:
 			if desc in g['descs']:
 				continue
