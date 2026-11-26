@@ -54,6 +54,12 @@ module sim_top
 	input             dif_en,
 	input       [3:0] dif_val,
 	input      [75:0] dif_a,
+	// Stage Order: Random on MK3 / UMK3 (the MRA's stage site; st_en: the OSD option)
+	input             st_en,
+	input             st_umk3,
+	input      [18:0] st_a,
+	input             st_kind,
+	input       [4:0] st_reg,
 	output            kode_info_req, // the player's OSD message
 	output      [7:0] kode_info,
 	input      [15:0] in0,
@@ -257,6 +263,11 @@ midway_wunit board
 	.dif_en         (dif_en),
 	.dif_val        (dif_val),
 	.dif_a          (dif_a),
+	.st_en          (st_en),
+	.st_umk3        (st_umk3),
+	.st_a           (st_a),
+	.st_kind        (st_kind),
+	.st_reg         (st_reg),
 
 	.ram_wr         (ram_wr),
 	.ram_wa         (ram_wa),
