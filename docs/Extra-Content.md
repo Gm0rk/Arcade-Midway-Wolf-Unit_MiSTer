@@ -125,8 +125,11 @@ Options and Fixed AI Difficulty. The game has no hidden menu.
 | Secret Players 1-3 | 161 secret players: initials and birthday to enter, and who each one is |
 | Tonight's Game | 13 joystick-and-button codes: big, huge, tiny and normal heads for players and goalies, Big Puck, Baby Size Players, Fat Heads, Dark Rink, Top Display Off |
 | Face-off | 12 codes for the time before the first face-off: Throwing Off, Super Goalies, Tournament Mode, Computer Assistance Off, Unlimited Turbo, Turbo Checks Off, Speed Up, the four Better codes and Fast Turbo Recovery |
+
 Sound Options (OSD page Sound Options, Attract Sound: Default or Always On): the game turns its attract mode's sound down for good after its attract mode has counted five passes (about 8 minutes), until a coin goes in. Default is the game's own way (the default); Always On keeps the sound from ever being turned down. A change applies at the next reset (the page says "Reset to Apply Changes"), and it needs the Attract Sound DIP (Dip Switches) On.
+
 The Cheats menu (OSD Extras, Cheats) has MAME's Infinite Time and, for each team, Score always 0 or 99 and Set Score 0 or 99 Now!. The cheats are off in the test menus.
+
 Fixed AI Difficulty (OSD Extras, Off or 1 to 10; Off by default): gives the game the level you pick, 1 (easiest) to 10, in place of its COMPUTER DIFFICULTY adjustment (Service Mode; 5 by default), wherever the game reads it. The game plays 10 as 9. Off leaves the adjustment as the operator set it. The game still eases or toughens the computer with the score, as it does at any difficulty. Set it before you press Start.
 
 ## NBA Hangtime and NBA Maximum Hangtime
