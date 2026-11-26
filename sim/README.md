@@ -51,7 +51,7 @@ When a picture goes wrong in the simulator but not in MAME:
 
 The OSD's hidden-menu items: `-code F` enters the game's hidden menu code
 from frame F (EJB Menu, Secret Midway Menu), `-alt` runs the patched
-program copy (UMK3's Scorpion - Smoke Voice Fix option: the voice fix and the
+program copy (UMK3's Spear Voice Fix option: the voice fix and the
 EJB Character Endings; `wunit_roms.py` adds the copy to the image and its
 place to the .cfg). `-kode N@F` picks Kombat Kode N at frame F
 (N is the kode player's index, the order of the OSD's "Kombat Kodes" lines,
@@ -102,12 +102,16 @@ instruction fetches. `-attract F[:A0:W0[:A1:W1]]` switches the attract units
 (OSD Sound Options, Attract Sound Always On) on from frame F: the units
 are the set's `.cfg` `attract_a0` / `attract_w0`, `attract_a1` / `attract_w1`
 (the word's index in the program ROM and the word it becomes, hex) unless
-given. `check_cheats.py ROMDIR` runs the four scenarios (`poke`, `held`,
-`rom`, `attract`) on Rampage and MK3 and checks them (`wunit_roms.py` makes
-the images):
+given. `-stage F:A:K:R:U` switches Stage Order: Random on from frame F (the
+stage site at program ROM index A, kind K, register R, U 1 for UMK3's list).
+`check_cheats.py ROMDIR` runs the five scenarios (`poke`, `held`,
+`rom`, `attract`, `stage`) on Rampage and MK3 and checks them (`wunit_roms.py` makes
+the images). `stage` (Build 87) puts a one-word site on the boot's RAM-clear
+store (fetched 25,000 times in two frames: every fetch a MOVK / CLR of an MK3
+stage, never the one before, all 13 come up) and a three-word one on its MOVI:
 
 ```
-python3 sim/board/check_cheats.py simroms [poke|held|rom|attract ...]
+python3 sim/board/check_cheats.py simroms [poke|held|rom|attract|stage ...]
 ```
 
 ## `cheat/` - the cheat engine on its own
@@ -116,7 +120,10 @@ python3 sim/board/check_cheats.py simroms [poke|held|rom|attract ...]
 does: directed checks of the rules in the file's header (RAM units on any
 read, ROM units on instruction fetches only, masks, ORed units, the capacity,
 one-shot writes that fire once, the two attract units: fetches only, at_en and
-en, a unit with word 0 unused), then random transfers and random attract
+en, a unit with word 0 unused; the stage site of Build 87: both kinds, both
+lists, 3,000 fights each: every stage of the list comes up, never the same
+twice in a row, held while the fetch waits, other registers, data reads and
+neighbours untouched), then random transfers and random attract
 units against a model of the same rules.
 
 ```
@@ -217,8 +224,8 @@ waits and while it plays, FINISH HIM ending while it waits or plays, and the
 game taking or not taking it (71,810 runs for the 8 MRAs in Build 72). Build 61 adds `-wins N` (the
 loser's rounds won, default 1): with 0 the Mercy waits (message 14, once in a FINISH HIM)
 in a set whose windows hold and every other move plays. UMK3 Plus (Build 72: config byte 15
-bit 3 sets `fd_plus`; bit 2, the gate, is set in its MRA now) has the UMK3 windows less the 9
-pixels either side (Build 73: `MARGIN`; measured in HBMAME, `gate_plus()`), its 55 Close
+bit 3 sets `fd_plus`; bit 2, the gate, is set in its MRA now) has the UMK3 windows (exact since Build 84, as every set's;
+measured in HBMAME, `gate_plus()`), its 55 Close
 moves ending at 68 pixels (`plus_close_q`, `PLUS_HI`), tries a refused move again in the window
 and enters the Mercy whatever `-wins` says. Build 74: UMK3 Plus's own 8 moves (table 3 in `finishing_moves.py`;
 `plus_only_q` in the vh: the player takes them only with `fd_plus`, and answers them with message 8 in any other
@@ -233,7 +240,10 @@ FINISH HIM ends. `-dist D` sets the distance the fighters start at (default 100)
 makes FINISH HIM end F frames after the player starts, `-walk F D` has the winner
 at distance D from frame F on, and `-nogate` ignores the flag. `check_direct.py` covers both sides of
 each window edge, FINISH HIM ending, walks out of range, a site with no window and
-`-nogate`. `-replay FILE` replays a recorded RAM write
+`-nogate`. Build 84: the bench also looks at `mask0` / `mask1` every clock (the
+winner's own controls held off while the program plays, and only then, on the
+winner's side) and exits with 3 if one is wrong, which fails `check_direct.py`
+(74,934 runs for the 8 MRAs). `-replay FILE` replays a recorded RAM write
 trace (`FM_DUMP` in the harness) through the same tracker, and
 `check_replay.py` compares its game-state view (FINISH HIM, characters,
 energies, X positions, and from Build 61 whether each fighter has won a round)
@@ -250,6 +260,22 @@ fighters' distance inside the window for a gated direct move; the Mercy also the
 having won a round). The Mercy is played in `--scenario m` (round 3 of a 1-1 match,
 where the game takes it); in `--scenario f` (a 2-0 match) the game refuses it even
 typed, and the player must not start it (message 14, the move stays set).
+
+Build 89, the fighters' processes: with a 1064-byte `-cfg` (an MRA from Build 89 on,
+bytes 1056-1061 the dizzy and stance loops, `tools/finish_ready.py`) the bench keeps
+the fighters' processes in the player blocks' words 4-5 and writes their resume
+addresses (process words 0Eh-0Fh): the loser dizzy and the winner standing from the
+start, or from frame F on with `-dizzy F` / `-stance F` (before: knocked back, getting
+over the last hit); `-noready` leaves the loops out, as an older MRA. The model has the
+start rule (a move that is not a charge waits for the loser dizzy and the winner in the
+window, a charge for the winner to have stood), the READY step and the masks (all the
+winner's controls once taken, only the buttons while a charge holds its button before
+its READY); the new runs: knocked back, getting over the hit, both, FINISH HIM ending
+while the loser is knocked back, no loops, no site, and a winner out of the window
+walking in during a charge (91,092 runs for the 8 MRAs). `check_replay.py --arm on`
+takes the start from the game's own processes too (the harness's `FM_DUMP` has the
+process words). `tools/finishing_moves.py --ready` plays READY in MAME with a player who
+walks (`FM_SCENARIO=r` of the harness, below).
 
 The same frames play in MAME with the direct finishers too: `finishing_moves.py
 --mame ... --rtl BENCH --cfg CONFIG_FILE` (`CONFIG_FILE` the 1056 config bytes
