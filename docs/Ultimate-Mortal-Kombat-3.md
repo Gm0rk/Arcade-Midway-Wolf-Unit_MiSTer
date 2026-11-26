@@ -17,7 +17,7 @@ Voice Fix option.
 - [Controls](#controls)
 - [Cheats](#cheats)
 - [EJB Menu](#ejb-menu)
-- [Scorpion - Smoke Voice Fix](#scorpion---smoke-voice-fix)
+- [Spear Voice Fix](#spear-voice-fix)
 - [Kombat Kodes](#kombat-kodes)
 - [Ultimate Kombat Kodes](#ultimate-kombat-kodes)
 - [Move List](#move-list)
@@ -33,7 +33,7 @@ Voice Fix option.
 The most extras of any game, in every revision (1.2, 1.1, 1.0): the EJB
 Menu, a voice fix, 50 Kombat Kodes (47 plus the 3 Ultimate Kombat Kodes), a
 Move List for 23 fighters, the Auto Finishing Moves, Fixed AI Difficulty, Sound Options
-and Cheats (21 on rev 1.2, 14 on rev 1.1 and 1.0). The HBMAME hack Plus runs too:
+and Cheats (25 on rev 1.2, 18 on rev 1.1 and 1.0). The HBMAME hack Plus runs too:
 with the EJB Menu, the Kombat Kodes and 15 more of its own, its own three
 Ultimate Kombat Kodes, a Move List of its own for 25 fighters, the Auto Finishing Moves, Fixed AI
 Difficulty and Sound Options, and no Cheats (see
@@ -42,14 +42,14 @@ Difficulty and Sound Options, and no Cheats (see
 | Extra | What it does | Where in the OSD |
 |---|---|---|
 | Open EJB Menu (Attract Mode) | Enters the developers' test menu code for you in attract mode (the OSD notes it as the Hidden Alternate Test Menu): extra audits, the full credits, the "Penacho/Miller" Galaga-style game, the hidden characters on and off and a fatality demonstration | Extras |
-| Scorpion - Smoke Voice Fix | Off by default; changing it restarts the game. Scorpion's "Get over here!" and "Come here!" no longer cut off after "Get ov..." when the spear's blood sounds come (the game's own sound priority does it, the same in MAME). The same patched program copy gives the EJB menu back the Character Endings item UMK3 left out, and each ending shows its story before the cast roll | Sound Options |
+| Spear Voice Fix | Off by default; changing it restarts the game. Scorpion's "Get over here!" and "Come here!" no longer cut off after "Get ov..." when the spear's blood sounds come (the game's own sound priority does it, the same in MAME). The same patched program copy gives the EJB menu back the Character Endings item UMK3 left out, and each ending shows its story before the cast roll | Sound Options |
 | Kombat Kodes | 47 kodes entered on the VS screen: 18 Fight, 4 Round 1 Winner Battles and 9 Messages, all on the Fight and Messages page, and 16 Kombat Zone (the fight's stage) on the Kombat Zone page. Pick one in a two-player game and the core presses the buttons at the next VS screen. Clear Kombat Kode, on the Kombat Kodes page, drops a kode that is still waiting. UMK3 Plus has all of them and 15 more of its own (Life Bars like a boss, three more Kombat Zones, uppercuts, Kolorful, Bloody, Doge and Kritical Kombat and more), and its 444-444 is the original Randper Kombat: they are on the Plus VS Kodes page, one button each, which the Kombat Kodes page links to | Extras, Kombat Kodes, Plus VS Kodes |
 | Ultimate Kombat Kodes | Mileena (22264-22264), Ermac (12344-44321) and Classic Sub-Zero (81835-81835), entered on the game-over screen; the game unlocks the fighter and keeps it in its CMOS. UMK3 Plus has its own three: Chameleon (78737-87465), Super Sub-Zero (53555-04552) and Triborg (82796-67984) | Extras, Kombat Kodes |
 | Move List | All 23 fighters, the hidden ones too: special moves with Shang Tsung's morphs, and finishing moves with the input and the distance to stand at, over the UMK3 logo; the game waits while it is up, and left and right choose the fighter. UMK3 Plus has a list of its own: 25 fighters | Extras |
-| Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the winner stands at the move's distance, the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality (Subway, The Pit 3, Bell Tower, Scorpion's Lair), Friendship, Babality, the Mercy (entered for whoever won) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
+| Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the loser stands dizzy and the winner at the move's distance (Build 89), the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality (Subway, The Pit 3, Bell Tower, Scorpion's Lair), Friendship, Babality, the Mercy (entered for whoever won) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
 | Fixed AI Difficulty | Holds the CPU opponent at one of the game's ten levels, 0 (easiest) to 9, from the first fight to the last; Off (the default) is the game's own curve, which gets harder as you win. Set it before you press Start | Extras |
 | Sound Options | Attract Sound: Default or Always On. The game turns its attract mode's sound down for good after three trips through its attract screens (about 8 minutes), until a coin goes in; Default is the game's own way (the default), Always On keeps the sound from ever being turned down. Read at reset (the page says "Reset to Apply Changes"); needs the Attract Sound DIP (Dip Switches) On | Sound Options |
-| Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Infinite Fatality Time, Always Play Galaxian, No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery, and on rev 1.2 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Hiddens on Char Select, Single Opponent Endurance, Always Krispy! Easter Egg and Bloody Floors. Off in the test menus. Not on UMK3 Plus: the item is not shown | Extras, Cheats |
+| Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Infinite Fatality Time, Always Play Galaxian, No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery, and on rev 1.2 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Hiddens on Char Select, Single Opponent Endurance, Always Krispy! Easter Egg and Bloody Floors; and four of the core's own, in every revision: Enable Mileena, Enable Ermac and Enable Classic Sub-Zero (each hidden character unlocked on its own, as the game's own unlock does) and Play as Human Smoke. Off in the test menus. Not on UMK3 Plus: the item is not shown | Extras, Cheats |
 
 The core-wide extras every game gets, and the other games' extras:
 [Extra content](Extra-Content.md).
@@ -61,7 +61,7 @@ The core-wide extras every game gets, and the other games' extras:
 The main page, in order:
 
 - Video Settings
-- Sound Options: Attract Sound (below), Scorpion - Smoke Voice Fix (below;
+- Sound Options: Attract Sound (below), Spear Voice Fix (below;
   not on UMK3 Plus)
 - System Options: Dip Switches (Attract Sound, Bill Validator, Blood,
   Coinage, Coinage Source, Counters, Service Credit, Test Switch, Tilt,
@@ -99,7 +99,7 @@ High Punch, Low Punch, High Kick, Low Kick, Block, Run; two players.
 
 ## Cheats
 
-The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on as many as you like. A cheat of kind On works for as long as it is on; a cheat of kind Once acts one time, when you switch it on, and switching it off and on again repeats it. The cheats come from the MAME cheat collection ([credits](../README.md#cheat-credits)). They are off while a test menu is selected (Service Mode, the Test button or the Test Switch DIP) and come back when it is left. The core takes up to 16 cheat units and 4 one-shot writes at once (a cheat is one to 4 units), so with many cheats on at the same time the last ones are ignored.
+The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on as many as you like. A cheat of kind On works for as long as it is on; a cheat of kind Once acts one time, when you switch it on, and switching it off and on again repeats it. The cheats come from the MAME cheat collection ([credits](../README.md#cheat-credits)), except four of the core's own (below). They are off while a test menu is selected (Service Mode, the Test button or the Test Switch DIP) and come back when it is left. The core takes up to 16 cheat units and 4 one-shot writes at once (a cheat is one to 4 units), so with many cheats on at the same time the last ones are ignored.
 
 | Menu name | MAME cheat | Kind | Not in |
 |---|---|---|---|
@@ -107,6 +107,9 @@ The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on
 | Always Play Galaxian | Always Play Galaxian before a 2 player Match | On | - |
 | Animality Needs No Mercy | Animality Doesn't Need Mercy | On | Rev 1.1 and rev 1.0 |
 | Bloody Floors | same | On | Rev 1.1 and rev 1.0 |
+| Enable Classic Sub-Zero | none (the core's own) | On | - |
+| Enable Ermac | none (the core's own) | On | - |
+| Enable Mileena | none (the core's own) | On | - |
 | Fast Uppercut Recovery | Always have Fast Uppercut Recovery: Enabled | On | - |
 | Hiddens on Char Select | Enable Hiddens On Character Select Screen | On | Rev 1.1 and rev 1.0 |
 | Hit Anywhere (P1 + P2) | Hit Anywhere (Both Players) | On | Rev 1.1 and rev 1.0 |
@@ -122,10 +125,16 @@ The Cheats item in the OSD (under Extras) lists the cheats of the set; switch on
 | P2 Drain all Energy Now! | same | Once | - |
 | P2 Infinite Energy | same | On | - |
 | P2 Infinite Turbo | same | On | - |
+| Play as Human Smoke | none (the core's own) | On | - |
 | Single Opponent Endurance | Enable Single Opponent Endurance Matches | On | Rev 1.1 and rev 1.0 |
 | Unlimited Run | Always have Unlimited Run: Enabled | On | - |
 
-Rev 1.2 has all 21. Rev 1.1 and 1.0 have 14, the ones their own MAME files have (the other seven are not in those files). Always Krispy! Easter Egg, Bloody Floors, Hiddens on Char Select, Hit Anywhere, Infinite Fatality Time, Infinite Time and Single Opponent Endurance change instructions of the program ROM (rev 1.1 and 1.0: Infinite Fatality Time and Infinite Time); the core changes them only as the CPU fetches them, so the ROM checksums see the ROM unchanged. The others change the value the game reads from its RAM, or, for the Now! cheats, write it once. Switch on Hiddens on Char Select before the character select screen; Always Krispy! needs a stage fatality on the Scorpion's Lair stage. P1 and P2 Drain all Energy Now! write once, so use them after the fight has started, with Infinite Energy off. No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery and Always Play Galaxian are also Kombat Kodes of the Fight page; the kodes are entered at the VS screen of a two-player game, the cheats stay on for as long as they are switched on. The MAME file of rev 1.2 has 73 cheats; 52 are not offered. Four are left out as on Mortal Kombat 3 (Select Perm Fatality Type, Finish Him/Her After Every Round, Player Takes All Damage and Shang Tsung Easy Morph into). Ten are too big for the engine or need a test of the game's state that it cannot make (Select Kombat Code, P1 and P2 Select Character, Enable Mileena, Enable Ermac and Enable Classic Subzero, Stop Game reset with pack fatality in subway, Free Fly Camera and the two FIX entries). Thirty-eight are risky: the Easier Finishing Moves of the 23 fighters change the move table, which the game's ROM check would see while they are on (the Finishing Moves page already plays those moves); the 4 Profile Modifiers and Human Smoke Transformation Character Modifier take 26 menu lines each; Select Alternate Outfit and the two Select Body Move Set cheats take more than half of the engine; Enable Finishers During Round and Repeatable Finishers can crash the game; Select Kombat Zone, Stage Modifier, Select Stage-plan Position, Start at Motaro and Start at Shao Kahn list screens that are not fights or depend on when they are switched on. All 21 switched on at once need more than 16 units, so the last ones are ignored. Every cheat was run in MAME's own cheat engine on all three sets and its data checked against the ROM; the core's cheat logic was run in a simulator with Mortal Kombat 3 and Rampage cheats; none has been played on hardware yet.
+Rev 1.2 has all 25. Rev 1.1 and 1.0 have 18: the 14 their own MAME files have (the other seven are not in those files) and the core's four. Always Krispy! Easter Egg, Bloody Floors, Hiddens on Char Select, Hit Anywhere, Infinite Fatality Time, Infinite Time, Play as Human Smoke and Single Opponent Endurance change instructions of the program ROM (rev 1.1 and 1.0: Infinite Fatality Time, Infinite Time and Play as Human Smoke); the core changes them only as the CPU fetches them, so the ROM checksums see the ROM unchanged. The others change the value the game reads from its RAM, or, for the Now! cheats, write it once. Switch on Hiddens on Char Select before the character select screen; Always Krispy! needs a stage fatality on the Scorpion's Lair stage. P1 and P2 Drain all Energy Now! write once, so use them after the fight has started, with Infinite Energy off. No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery and Always Play Galaxian are also Kombat Kodes of the Fight page; the kodes are entered at the VS screen of a two-player game, the cheats stay on for as long as they are switched on. The MAME file of rev 1.2 has 73 cheats; 52 are not offered. Four are left out as on Mortal Kombat 3 (Select Perm Fatality Type, Finish Him/Her After Every Round, Player Takes All Damage and Shang Tsung Easy Morph into). Ten are too big for the engine or need a test of the game's state that it cannot make (Select Kombat Code, P1 and P2 Select Character, MAME's Enable Mileena, Enable Ermac and Enable Classic Subzero, which are not the core's cheats of those names, Stop Game reset with pack fatality in subway, Free Fly Camera and the two FIX entries). Thirty-eight are risky: the Easier Finishing Moves of the 23 fighters change the move table, which the game's ROM check would see while they are on (the Finishing Moves page already plays those moves); the 4 Profile Modifiers and Human Smoke Transformation Character Modifier take 26 menu lines each; Select Alternate Outfit and the two Select Body Move Set cheats take more than half of the engine; Enable Finishers During Round and Repeatable Finishers can crash the game; Select Kombat Zone, Stage Modifier, Select Stage-plan Position, Start at Motaro and Start at Shao Kahn list screens that are not fights or depend on when they are switched on (for the stages, see Stage Order below). All 21 switched on at once need more than 16 units, so the last ones are ignored. Every cheat was run in MAME's own cheat engine on all three sets and its data checked against the ROM; the core's cheat logic was run in a simulator with Mortal Kombat 3 and Rampage cheats; none has been played on hardware yet.
+
+The core's own four, found in the game's code (the same in all three revisions) and checked in MAME, not on the FPGA yet:
+
+- **Enable Mileena**, **Enable Ermac**, **Enable Classic Sub-Zero**: the game reads its own unlock word of that character as on. It sets those words at power-on from its CMOS, where the Ultimate Kombat Kode and the EJB Menu's hidden character switch keep the unlock. That character's spot on the select screen can then be picked (the middle three of the second row, between Kano and Sub-Zero: Mileena, Ermac, Classic Sub-Zero), and the game's stage choice treats the character as unlocked. Each one works on its own; nothing is written to the CMOS. Switch them on before the select screen. Hiddens on Char Select, MAME's, takes the select screen's three tests out instead, all three characters at once.
+- **Play as Human Smoke**: a player who picks Smoke turns into Human Smoke before the fight, as when the game's own code is held on the battle screen. Both players.
 
 ## EJB Menu
 
@@ -136,9 +145,9 @@ Block x3, P2 Block x3). It adds extra audits, the full credits, the
 "Penacho/Miller" Galaga-style game, the hidden characters (Mileena, Ermac,
 Classic Sub-Zero) on/off and a fatality demonstration.
 
-## Scorpion - Smoke Voice Fix
+## Spear Voice Fix
 
-OSD Sound Options, "Scorpion - Smoke Voice Fix" (Off by default; not shown on UMK3 Plus). In all
+OSD Sound Options, "Spear Voice Fix" (Off by default; not shown on UMK3 Plus). In all
 three revisions Scorpion's spear cuts his voice off when it hits ("Get ov..."
 / "Come..."). That is the game, not the sound board: the game plays its sounds
 through five channels of its own, a sound taking the channel with the lowest
@@ -349,6 +358,25 @@ player 1 or 2, turned to the side the winner faces. It starts when the
 winner is the fighter you picked (the Mercy is entered for whoever won,
 whichever fighter is picked) and stands at the distance beside the move,
 so set a move, win the round and walk into place while FINISH HIM runs.
+From Build 89 the core also waits for both fighters to be ready, as a
+player at the real controls does. FINISH HIM comes up a few frames after the
+last hit, while the loser is still knocked back (after an uppercut for about
+a second and a half, across half the screen), and the winner may still be
+getting over his own hit. Before, the core entered the move as soon as the
+distance fitted, often while the loser was flying through it, and the game
+took the move as an ordinary attack. Now the core follows both fighters (the
+game's own loops for a dizzy loser and a standing fighter; the MRA says where
+they are): a move starts once the loser stands dizzy and the winner is at the
+move's distance, your controls go off then, and the move's buttons go in once
+the winner stands still. A move that has to hold its button for a while first
+(the Mercy and the ones held with Block, below) starts holding it as soon as
+the winner has got over the last hit, while you still walk the fighter into
+place (only the buttons are off), and lets go once the loser is dizzy and the
+winner at the distance; after an uppercut there would not be time for the
+hold otherwise. Jax's Fatality 1 (let go of Block) needs no long hold and
+holds Block only briefly. With an MRA from before Build 89 the core starts the
+moves as it did.
+
 With "Pause when OSD is Open" on (the default) the game waits while you
 choose. A move stays set until the game takes it or refuses it, or you pick
 "Clear the set move" at the bottom of the page ("Set finishing move
@@ -385,19 +413,25 @@ While the move waits, the OSD says why, once in each FINISH HIM:
   does not enter it there and the move stays set for the next FINISH HIM. (Not
   checked in the Plus hack, which keeps entering it.)
 - "Too close: step back" or "Too far: step closer": the winner is not at the
-  move's distance yet. The core starts the move when the winner gets there,
-  and presses nothing until then. This holds for every set with windows: the
-  stock sets, with the window MAME measured, and the Plus hack (Builds
-  72-73), with the window measured in HBMAME, which runs Plus (stock MAME
-  does not): UMK3's windows and, for its 55 Close moves, a far edge 12 pixels
-  nearer (68 pixels, not 80: the game takes one at 68 and not at 69). The
-  stock sets' windows are 9 pixels wider each side than the game's, so the
-  core never holds a move back that the game would take; at the very edge of a
-  window the game can still refuse one the core let through ("The game did
-  not take the move"). Plus's have no such margin (Build 73: a move the game
-  refuses goes in as an ordinary attack, so the core starts a Plus move only
-  where the game takes it, and the last few pixels of a window, where the game
-  would still take it, wait for the winner to step in)
+  move's distance yet (told once the loser stands dizzy). The core starts the
+  move when the winner gets there,
+  and presses nothing until then; from then on until the move is in, your own
+  controls are off, so the fighter stays where the move started (Build 84).
+  A move whose input starts by holding a punch or kick (Kano's Fatality 2
+  and Animality, Sonya's, Jax's and Kabal's Animality, Sheeva's Fatality 2,
+  Shang Tsung's Fatality 1, 2 and Animality, Nightwolf's Fatality 2) is pressed
+  with Block (let go after 4 frames from Build 89, so you can still walk), so
+  the press does not hit the loser (Build 85; before it, the
+  Close ones never worked: the punch or kick ended the FINISH HIM).
+  The window is the game's own, to the pixel: the move's condition in the
+  game's code, or measured in MAME where the code has none (Build 84; HBMAME
+  for the Plus hack, which stock MAME does not run). In the Plus hack it is
+  UMK3's, but for its 55 Close moves, whose far edge is 12 pixels nearer (68
+  pixels, not 80: the game takes one at 68 and not at 69). A move the game
+  refuses goes in as an ordinary attack and ends the FINISH HIM, so the core
+  starts one only where the game takes it. Up to Build 83 the stock sets'
+  windows were 9 pixels wider each side: a winner who stopped in those 9
+  pixels (Human Smoke at 81-89 pixels, say) got a kick instead of the move
 - "FINISH HIM is over: the move stays set": FINISH HIM ran out while the core
   was entering the move. If that happens, or the winner drifts out of the
   move's distance while the move is entered, the core lets go of the controls
@@ -423,7 +457,7 @@ the fighters, the screen is 400 pixels wide):
 
 | Word | Where the winner stands |
 |---|---|
-| Close | next to the opponent (under about 90 pixels) |
+| Close | next to the opponent (80 pixels or nearer; 68 in the Plus hack) |
 | Sweep | where a sweep reaches (about 90-130) |
 | Outside sweep | just out of sweep reach (about 130-165) |
 | Half screen | about a jump away (about 165-260) |
@@ -482,7 +516,7 @@ first. Off leaves the game's own curve.
 ## Sound Options
 
 OSD page "Sound Options" has **Attract Sound**: Default or
-Always On (and, off UMK3 Plus, the Scorpion - Smoke Voice Fix above). The page says "Reset to Apply Changes": the option is read when
+Always On (and, off UMK3 Plus, the Spear Voice Fix above). The page says "Reset to Apply Changes": the option is read when
 the game is reset (the OSD's Reset or Reset and close OSD), so a change does
 nothing until then.
 
@@ -513,9 +547,8 @@ attract mode runs.
 
 ## ROM hacks (HBMAME)
 
-Ultimate Mortal Kombat 3 Plus has an MRA in `_alternatives`. It is an HBMAME
-set, not MAME's: its zip goes in `games/hbmame`, not `games/mame`, and the MRA
-reads it from there.
+Ultimate Mortal Kombat 3 Plus has an MRA in `_alternatives`. It is a HBMAME 289.4 merged
+set: the zips go in `games/hbmame`.
 
 | MRA | Zip in `games/hbmame` | What is different from rev 1.2 |
 |---|---|---|
@@ -535,11 +568,11 @@ made, so what the OSD offers depends on what the hack kept:
 | Extra | Plus Beta II |
 |---|---|
 | EJB Menu | Yes: the same menu, its title reads "MortalKombatPlus.com Beta II" |
-| Scorpion - Smoke Voice Fix | No: the places the two patches change are not in Plus's program, so the MRA has no patched copy and the option does nothing |
+| Spear Voice Fix | No: the places the two patches change are not in Plus's program, so the MRA has no patched copy and the option does nothing |
 | Dip Switches | Attract Sound, Blood, Test Switch and Violence only. Bill Validator, Coinage, Coinage Source and Counters are not on its page (the game has MAME's settings for them, and its Service Menu has the pricing: the menu text is UMK3's, only its title differs; it was not opened on Plus; HBMAME runs it and has not been used for this): their status bits are the buttons of its VS kodes |
 | Kombat Kodes | All 47 are in its table, in the same order (the first 48 entries are UMK3's in every revision and the TAG hack), and Plus's table goes on with 16 kodes of its own. The Plus MRA's "Plus VS Kodes" page (a link on the Kombat Kodes page) has a button for 15 of them, and 444-444 (see Kombat Kodes above). They were checked against the table and the game's handler for each; none was entered in the game (HBMAME runs Plus; not tried) |
 | Ultimate Kombat Kodes | Its own three (see Ultimate Kombat Kodes above): Chameleon 78737-87465, Super Sub-Zero 53555-04552 and Triborg 82796-67984. Plus's program has them in the places UMK3's tables are, and the Ultimate Kombat Kodes list on the Kombat Kodes page has them in place of UMK3's three. The three kodes were checked against the tables in Plus's program; none was entered in the game (HBMAME runs Plus; not tried) |
-| Auto Finishing Moves | All 157 moves in Plus's tables, with the game's own entry for each (see Auto Finishing Moves above): the 149 UMK3 has too (Plus's joystick sequences are not UMK3's, so the core never types them) and 8 of Plus's own: Ermac's Animality, Friendship and Babality, Classic Sub-Zero's Fatality 2, Friendship and Babality, Human Smoke's Fatality 1 and Friendship (Build 74). Their lines are on the OSD for Plus only (UMK3 and the other games do not show them, and their MRAs would answer one with "The winner has no such move"). Mileena's Fatality 1 is not in Plus's table: the OSD says "The winner has no such move". Plus's distance windows were measured in HBMAME: the 149 in Build 73, the 8 in Build 74 (every one was played in HBMAME at its edges through the core's player, and the core refuses the distances the game does). They are UMK3's, which Plus's code agrees with (every move's condition is the same routine as UMK3's), but for the 55 Close moves and Ermac's Animality, whose far edge is 68 pixels there (the game takes a Close move at 68 and not at 69). Seven of the 55 (Kano's Fatality 2 and Animality, Sonya's and Jax's Animality, Sheeva's Fatality 2, Shang Tsung's Fatality 1 and 2) could not be tested close up: their sequences start with a held button, the test's held button knocks the loser away before the move is entered, and the same seven fail the same way in UMK3 |
+| Auto Finishing Moves | All 157 moves in Plus's tables, with the game's own entry for each (see Auto Finishing Moves above): the 149 UMK3 has too (Plus's joystick sequences are not UMK3's, so the core never types them) and 8 of Plus's own: Ermac's Animality, Friendship and Babality, Classic Sub-Zero's Fatality 2, Friendship and Babality, Human Smoke's Fatality 1 and Friendship (Build 74). Their lines are on the OSD for Plus only (UMK3 and the other games do not show them, and their MRAs would answer one with "The winner has no such move"). Mileena's Fatality 1 is not in Plus's table: the OSD says "The winner has no such move". Plus's distance windows were measured in HBMAME: the 149 in Build 73, the 8 in Build 74 (every one was played in HBMAME at its edges through the core's player, and the core refuses the distances the game does). They are UMK3's, which Plus's code agrees with (every move's condition is the same routine as UMK3's), but for the 55 Close moves and Ermac's Animality, whose far edge is 68 pixels there (the game takes a Close move at 68 and not at 69). Seven of the 55 (Kano's Fatality 2 and Animality, Sonya's and Jax's Animality, Sheeva's Fatality 2, Shang Tsung's Fatality 1 and 2) start with a held button: the core holds it with Block, as in UMK3, so it does not hit the loser (Build 85; played close up in HBMAME) |
 | Move List | Its own list, 25 fighters (see Move List above). It was written from the fan page, not played (HBMAME runs Plus; not tried). Compared with the game's own move tables for the 23 fighters UMK3 has, 101 of 113 inputs are the same and most of the rest are written differently (the page's Nightwolf Fatality 2 is `B B D HP`, the game's entry is `(HP) B B D`) |
 | Fixed AI Difficulty | Yes: the level function is UMK3's, at the same place in the program; it has not been tried in play |
 | Sound Options | Yes: the loop is UMK3's, and the hack's own copy of the same routine is changed too; neither was run |
