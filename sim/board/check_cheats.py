@@ -4,7 +4,7 @@
   check_cheats.py ROMDIR [--tb sim/board/obj_dir/Vsim_top] [--keep DIR]
 
 ROMDIR holds the sets' simulation images (tools/wunit_roms.py: mk3, rmpgwt).
-Four runs, each checked against what rtl/wunit_cheat.sv says:
+Five runs, each checked against what rtl/wunit_cheat.sv says:
 
   poke    Rampage, real cheats (tools/wolf_cheats.py): four one-shot cheats go in,
           then the same four with two held ones (nothing fires again), then two of
@@ -28,6 +28,13 @@ Four runs, each checked against what rtl/wunit_cheat.sv says:
           data) and its data reads the ROM's own; the other words are the ROM's.
           The units come from the set's .cfg (tools/wunit_roms.py) for the real
           site (MK3's DSJ, word 0x1673F; checked to be the one the cfg has).
+  stage   MK3: Stage Order: Random (Build 87) on a word the boot's RAM clear fetches
+          over and over (0xFF81947, MOVE A0,*A1+ in a DSJS loop), as a one-word site
+          (kind 1, A0) from frame 2: before it every fetch is the ROM's own; from it
+          every fetch is MOVK stage,A0 or CLR A0 for a stage of MK3's list, never the
+          one before, and most stages come up; data reads and the other words are the
+          ROM's own. Then the three words of the loop's MOVI 18000h,A2 (0xFF81944) as
+          a kind 0 site from frame 0: MOVI stage,A2 / the stage / NOP.
 """
 import argparse, os, subprocess, sys, tempfile
 
@@ -182,16 +189,66 @@ def attract(tb, romdir, tmp):
     print(f'attract: {nb} fetches before frame 2 and {nf} after (the new word), {nd} other reads (the ROM\'s own)')
 
 
+MK3_STAGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0x12]
+
+
+def stage(tb, romdir, tmp):
+    site = 0xFF81947
+    log = os.path.join(tmp, 'stage.log')
+    rc, err = run(tb, romdir, 'mk3', os.path.join(tmp, 'stage'), 4,
+                  ['-stage', f'2:{site - 0xFF80000:X}:1:0:0', '-rdlog', log, 'FF81940', 'FF81A20', '0', '4'])
+    check(rc == 0, f'stage: the testbench failed (exit {rc})')
+    nb = nf = nd = 0
+    last, repeats, seen = None, 0, set()
+    for f, wa, pc, d, _ in reads(log):
+        fetch = ((wa - (pc >> 4)) & 0x7FFFF) < 3
+        orig = rom_word(romdir, 'mk3', wa)
+        if wa == site and fetch and f >= 2:
+            nf += 1
+            st = 0 if d == 0x5600 else ((d >> 5) & 31) if (d & 0xFC1F) == 0x1800 else None
+            check(st in MK3_STAGES, f'stage: frame {f}, fetch of {wa:07X}: {d:04X} is not MOVK stage,A0 / CLR A0 of a stage')
+            repeats += st == last
+            last = st
+            seen.add(st)
+        elif wa == site and fetch:
+            nb += 1
+            check(d == orig, f'stage: frame {f} (before): fetch of {wa:07X} read {d:04X}, the ROM has {orig:04X}')
+        else:
+            nd += 1
+            check(d == orig, f'stage: frame {f}, read of {wa:07X} (PC {pc:08X}): {d:04X}, the ROM has {orig:04X}')
+    check(nf > 100, f'stage: only {nf} fetches of the site after frame 2')
+    check(nb > 0, 'stage: no fetch of the site before frame 2')
+    check(repeats == 0, f'stage: {repeats} fetches gave the stage of the one before')
+    check(len(seen) >= 12, f'stage: only {len(seen)} of the 13 stages came up')
+    # kind 0 on the MOVI 18000h,A2 (09E2 8000 0001): MOVI stage,A2 / stage / NOP
+    movi = 0xFF81944
+    check([rom_word(romdir, 'mk3', movi + k) for k in range(3)] == [0x09E2, 0x8000, 0x0001], 'stage: the MOVI is not where it was')
+    log0 = os.path.join(tmp, 'stage0.log')
+    rc, err = run(tb, romdir, 'mk3', os.path.join(tmp, 'stage0'), 2,
+                  ['-stage', f'0:{movi - 0xFF80000:X}:0:2:0', '-rdlog', log0, 'FF81940', 'FF81946', '0', '2'])
+    check(rc == 0, f'stage kind 0: the testbench failed (exit {rc})')
+    words = {}
+    for f, wa, pc, d, _ in reads(log0):
+        if ((wa - (pc >> 4)) & 0x7FFFF) < 3 and movi <= wa <= movi + 2:
+            words.setdefault(wa - movi, []).append(d)
+    w0, w1, w2 = words.get(0, []), words.get(1, []), words.get(2, [])
+    check(w0 and all(d == 0x09C2 for d in w0), f'stage kind 0: word 0 fetched as {[hex(d) for d in w0]}')
+    check(w1 and all(d in MK3_STAGES for d in w1), f'stage kind 0: word 1 fetched as {[hex(d) for d in w1]}')
+    check(w2 and all(d == 0x0300 for d in w2), f'stage kind 0: word 2 fetched as {[hex(d) for d in w2]}')
+    print(f'stage: {nb} fetches before frame 2 (the ROM\'s), {nf} after: {len(seen)} stages, no repeat; '
+          f'{nd} other reads (the ROM\'s own); kind 0: MOVI {w1[:1]},A2 / NOP')
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('romdir')
     ap.add_argument('--tb', default=os.path.join(HERE, 'obj_dir', 'Vsim_top'))
     ap.add_argument('--keep', help='keep the run files in this folder')
-    ap.add_argument('only', nargs='*', choices=['poke', 'held', 'rom', 'attract', []], help='which runs (default: all)')
+    ap.add_argument('only', nargs='*', choices=['poke', 'held', 'rom', 'attract', 'stage', []], help='which runs (default: all)')
     a = ap.parse_args()
     tmp = a.keep or tempfile.mkdtemp(prefix='wolfcheat')
     os.makedirs(tmp, exist_ok=True)
-    for name, fn in (('rom', rom), ('attract', attract), ('poke', poke), ('held', held)):
+    for name, fn in (('rom', rom), ('attract', attract), ('stage', stage), ('poke', poke), ('held', held)):
         if not a.only or name in a.only:
             fn(a.tb, a.romdir, tmp)
     print('PASS' if not fails else f'FAIL: {fails} failures')
