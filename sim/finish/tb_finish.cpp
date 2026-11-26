@@ -74,6 +74,15 @@
 //    windows end nearer, a refused move is tried again, the Mercy is entered
 //    whether or not the loser has won a round)
 //    -nosite    the picked move has no site
+//    (a 1064-byte -cfg, Build 89: bytes 1056-1061 are the fighters' dizzy and
+//    stance loops, tools/finish_ready.py; the player then follows the fighters'
+//    processes, which the bench keeps in the player blocks' words 4-5 and
+//    writes the resume addresses of, process words 0Eh-0Fh)
+//    -noready   leave the two loops out (as an MRA from before Build 89)
+//    -dizzy F   the loser stands dizzy from F frames after the player starts
+//               (before: knocked back); default 0, from the start
+//    -stance F  the winner stands from F frames after the player starts
+//               (before: getting over the last hit); default 0
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 // ============================================================================
@@ -97,11 +106,28 @@ static bool patch_log = false, last_en = false;
 
 static bool log_info = false;        // -replay: every message the player gives, whenever
 
+// Build 84: the winner's own controls are held off while a program plays, and
+// only then (mask0 / mask1 follow run and the winner's side by one clock, as
+// press0 / press1 do); every clock is looked at, a wrong one fails the run
+static unsigned mask_err = 0;
+static bool mask_run = false, mask_p2 = false, mask_take = false, mask_held = false;
+
 static void tick()
 {
 	unsigned a = top->fd_a;
 	top->clk = 0; top->eval();
 	top->clk = 1; top->eval();
+	{
+		// Build 89: all of them once the player has taken the controls (take), only
+		// the buttons while a charge holds its button before its READY
+		unsigned w0 = !mask_run ? 0 : mask_take ? (mask_p2 ? 0x7F00 : 0x007F) : mask_held ? (mask_p2 ? 0x7000 : 0x0070) : 0;
+		unsigned w1 = !mask_run ? 0 : (mask_take || mask_held) ? (mask_p2 ? 0x0070 : 0x0007) : 0;
+		if (top->mask0 != w0 || top->mask1 != w1) mask_err++;
+		mask_run  = top->rootp->wunit_finish__DOT__run;
+		mask_p2   = top->rootp->wunit_finish__DOT__p2;
+		mask_take = top->rootp->wunit_finish__DOT__take;
+		mask_held = top->rootp->wunit_finish__DOT__held != 0;
+	}
 	if (log_info && top->info_req) printf("info %d\n", top->info);
 	top->fd_ql = fd_lo[a & 255];
 	top->fd_qh = fd_hi[a & 255];
@@ -126,7 +152,8 @@ int main(int argc, char **argv)
 {
 	bool umk3 = false, left = false, finish = true, only = false, nosite = false, have_table = false, nogate = false;
 	int table = 1, winner = 1, opt = 0, chr = 0, slot = 0, take = -1, rst = -1, noise = -1, dist = 100, ends = -1, walkf = -1, walkd = 0;
-	int fhat = -1, wait = 0, clearf = -1, maxf = 1000, again = -1, wins = 1;
+	int fhat = -1, wait = 0, clearf = -1, maxf = 1000, again = -1, wins = 1, dizf = 0, stnf = 0;
+	bool noready = false;
 	unsigned kst = 0x6096;
 	const char *cfgfile = nullptr, *replay = nullptr;
 	for (int i = 1; i < argc; i++) {
@@ -136,6 +163,9 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-only")) only = true;
 		else if (!strcmp(argv[i], "-nogate")) nogate = true;
 		else if (!strcmp(argv[i], "-nosite")) nosite = true;
+		else if (!strcmp(argv[i], "-noready")) noready = true;
+		else if (!strcmp(argv[i], "-dizzy") && i + 1 < argc) dizf = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-stance") && i + 1 < argc) stnf = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-cfg") && i + 1 < argc) cfgfile = argv[++i];
 		else if (!strcmp(argv[i], "-take") && i + 1 < argc) take = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-reset") && i + 1 < argc) rst = atoi(argv[++i]);
@@ -163,11 +193,18 @@ int main(int argc, char **argv)
 	top->fd_gate = 0;
 	top->fd_plus = 0;
 	top->fd_only = only;
+	top->rd_diz = 0;
+	top->rd_stn = 0;
 	if (cfgfile) {
-		unsigned char cfg[1056];
+		unsigned char cfg[1064] = {0};
 		FILE *f = fopen(cfgfile, "rb");
-		if (!f || fread(cfg, 1, sizeof cfg, f) != sizeof cfg) { fprintf(stderr, "-cfg: need 1056 bytes\n"); return 1; }
+		size_t got = f ? fread(cfg, 1, sizeof cfg, f) : 0;
+		if (!f || (got != 1056 && got != 1064)) { fprintf(stderr, "-cfg: need 1056 or 1064 bytes\n"); return 1; }
 		fclose(f);
+		if (got == 1064 && !noready) {
+			top->rd_diz = cfg[1056] | cfg[1057] << 8 | (cfg[1058] & 7) << 16;
+			top->rd_stn = cfg[1059] | cfg[1060] << 8 | (cfg[1061] & 7) << 16;
+		}
 		if (!have_table) table = cfg[14];
 		top->fd_on = cfg[15] & 1;
 		top->fd_only = (cfg[15] & 2) || only;
@@ -232,6 +269,10 @@ int main(int argc, char **argv)
 			       r->wunit_finish__DOT__won1, r->wunit_finish__DOT__won2);
 			if (pickf >= 0 && fr2 >= pickf && top->busy) printf("R %d %04X %04X %d\n", fr2, top->press0, top->press1, top->fp_en);
 		}
+		if (mask_err) {
+			fprintf(stderr, "the winner's controls were not held off while the program played (or were otherwise): %u clocks\n", mask_err);
+			return 3;
+		}
 		return 0;
 	}
 
@@ -239,11 +280,27 @@ int main(int argc, char **argv)
 	unsigned b1 = kst + (umk3 ? 7 : 5), b2 = b1 + 0xBB;
 	unsigned fh = kst + (umk3 ? 0x194 : 0x18F);
 	unsigned o1 = 0x3045, o2 = 0x3066;            // their objects (words)
+	unsigned q1 = 0x4000, q2 = 0x4040;            // their processes (words)
+	// a resume address as the game's sleep writes it (process words 0Eh-0Fh)
+	auto resume = [&](int p, unsigned a) {
+		unsigned q = p == 1 ? q1 : q2;
+		ram_write(q + 0x0E, a & 0xFFFF);
+		ram_write(q + 0x0F, a >> 16);
+	};
+	unsigned a_diz = 0xFF800000u + ((unsigned)top->rd_diz << 4), a_stn = 0xFF800000u + ((unsigned)top->rd_stn << 4);
+	const unsigned a_flying = 0xFF9B4540u, a_getup = 0xFFAC3D20u;   // knocked back, getting over the hit (UMK3 1.2)
+	int loser = winner == 1 ? 2 : 1;
 	ram_write(kst, 2);
 	ram_write(b1, (0x01000000u + o1 * 16) & 0xFFFF);
 	ram_write(b1 + 1, (0x01000000u + o1 * 16) >> 16);
 	ram_write(b2, (0x01000000u + o2 * 16) & 0xFFFF);
 	ram_write(b2 + 1, (0x01000000u + o2 * 16) >> 16);
+	ram_write(b1 + 4, (0x01000000u + q1 * 16) & 0xFFFF);
+	ram_write(b1 + 5, (0x01000000u + q1 * 16) >> 16);
+	ram_write(b2 + 4, (0x01000000u + q2 * 16) & 0xFFFF);
+	ram_write(b2 + 5, (0x01000000u + q2 * 16) >> 16);
+	resume(loser, dizf <= 0 ? a_diz : a_flying);
+	resume(winner, stnf <= 0 ? a_stn : a_getup);
 	int xl = 600, xw = left ? xl + dist : xl - dist;
 	ram_write(o1 + 9, winner == 1 ? xw : xl);
 	ram_write(o2 + 9, winner == 1 ? xl : xw);
@@ -310,6 +367,8 @@ int main(int argc, char **argv)
 		if (ends >= 0 && frames == ends) ram_write(fh, 1);
 		if (ends >= 0 && again >= 0 && frames == ends + again) ram_write(fh, 3);
 		if (walkf >= 0 && frames == walkf) ram_write(winner == 1 ? o1 + 9 : o2 + 9, left ? xl + walkd : xl - walkd);
+		if (dizf > 0 && frames == dizf) resume(loser, a_diz);
+		if (stnf > 0 && frames == stnf) resume(winner, a_stn);
 		if (top->fp_en && armed < 0) armed = 0;
 		else if (armed >= 0 && top->fp_en) armed++;
 		if (noise >= 0 && armed == noise && !noised) {
@@ -345,5 +404,9 @@ int main(int argc, char **argv)
 	}
 	if (patch_log) printf("end busy=%d press %04X %04X patch %d armed %d\n", top->busy, top->press0, top->press1, top->fp_en, top->rootp->wunit_finish__DOT__armed);
 	delete top;
+	if (mask_err) {
+		fprintf(stderr, "the winner's controls were not held off while the program played (or were otherwise): %u clocks\n", mask_err);
+		return 3;
+	}
 	return 0;
 }
