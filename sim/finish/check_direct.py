@@ -66,6 +66,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import finishing_moves as fm  # noqa: E402
 
 LEAD = 10
+SETTLE = 2          # Build 89: frames from READY to the next step
 MAXF = 400          # frames a run goes on for at most (a set whose windows do not hold tries again until it is stopped)
 INFO_OVER, INFO_NOT_HIS, INFO_ENTERED, INFO_NO_MOVE, INFO_NOT_TAKEN, INFO_NEAR, INFO_FAR, INFO_SET, INFO_CLEARED, INFO_ROUND = 4, 5, 6, 8, 9, 10, 11, 12, 13, 14
 
@@ -83,10 +84,15 @@ def verdict(window, dist):
 class Player:
     """the player at the grain of a running frame, as rtl/wunit_finish.sv has it"""
 
-    def __init__(self, steps, site, only, right, p2, window, slot, dist, wrong, nowin=False, plus=False):
+    def __init__(self, steps, site, only, right, p2, window, slot, dist, wrong, nowin=False, plus=False,
+                 rd=False, chg=False):
         self.steps, self.site, self.only, self.right, self.p2 = steps, site, only, right, p2
         self.window, self.slot, self.dist, self.wrong, self.nowin = window, slot, dist, wrong, nowin
         self.plus = plus                  # UMK3 Plus: refused moves are tried again, the Mercy is always entered
+        # Build 89: the MRA has the fighters' loops (rd); the loser stands dizzy, the winner stands
+        # (set by play()); the winner has stood in this FINISH HIM; the program charges; the controls taken
+        self.rd, self.chg = rd, chg
+        self.dizzy = self.stance = self.seen = self.take = False
         self.armed = self.run = self.on = self.fp_en = self.watch = False
         self.fh = False
         self.left = self.pc = self.held = self.tapm = 0
@@ -106,6 +112,7 @@ class Player:
 
     def fh_end(self):
         self.fh = False
+        self.seen = False
         self.told_not = self.told_near = self.told_far = self.told_none = self.told_round = False
 
     def pick(self):
@@ -133,8 +140,14 @@ class Player:
         else:
             self.told_far = True
 
+    def looks(self):
+        """what the player keeps of the fighters' processes (the winner has stood in this FINISH HIM)"""
+        if self.fh and self.stance:
+            self.seen = True
+
     def evaluate(self):
         """a FINISH HIM with a winner: the set move, if it is this fighter's"""
+        self.looks()
         if not (self.armed and self.fh and not self.told_none):
             return
         if self.wrong and self.slot != 6:
@@ -148,11 +161,20 @@ class Player:
                 self.say(INFO_ROUND)
             self.told_round = True
             return
-        bad = self.bad_window()
-        if bad:
-            self.tell_window(bad)
-            return
+        if self.chg:
+            # a charge waits for the winner to have stood in this FINISH HIM
+            if self.rd and not self.seen:
+                return
+        else:
+            # any other move for the loser to stand dizzy, then for the winner to be in the window
+            if self.rd and not self.dizzy:
+                return
+            bad = self.bad_window()
+            if bad:
+                self.tell_window(bad)
+                return
         self.run = True
+        self.take = not self.chg
         self.left = LEAD if self.site is not None else LEAD - 1
         self.pc = 0
         self.on = False
@@ -177,11 +199,12 @@ class Player:
     def frame(self):
         """a running frame"""
         ev = self.out
+        self.looks()
         if not self.run:
             self.evaluate()
             return
         bad = 0 if self.fh else INFO_OVER
-        if self.fh:
+        if self.fh and self.take:
             bad = self.bad_window()
         if bad:
             # FINISH HIM is over, or the winner has left the window: the program stops, the move stays set
@@ -219,6 +242,21 @@ class Player:
             elif op == fm.OP_TIME:
                 self.t_on, self.t_off = (step >> 4) & 15, step & 15
                 self.left = 1
+            elif op == fm.OP_READY:
+                # Build 89: the loser dizzy and the winner in the window: the controls are taken; then the
+                # winner standing (or holding Block): on SETTLE frames later; else looked at again next frame
+                self.left = 1
+                dz = not self.rd or self.dizzy
+                bad = self.bad_window()
+                if not (dz and not bad):
+                    self.pc -= 1
+                    if dz:
+                        self.tell_window(bad)
+                elif not self.take or not (not self.rd or self.stance or self.held & 2):
+                    self.pc -= 1
+                    self.take = True
+                else:
+                    self.left = SETTLE
             elif op == fm.OP_DIRECT:
                 self.left = 1
                 if self.site is not None:
@@ -252,7 +290,8 @@ class Player:
 
 
 def play(steps, site, only, right, p2, slot=0, take=None, rst=None, window=None, dist=100, ends=None, walk=None,
-         fhat=None, wait=0, clear=None, wrong=False, finish=True, maxf=MAXF, again=None, nowin=False, plus=False):
+         fhat=None, wait=0, clear=None, wrong=False, finish=True, maxf=MAXF, again=None, nowin=False, plus=False,
+         rd=False, chg=False, dizzy=0, stance=0):
     """the player's output lines (as Vwunit_finish prints them with -cfg) for the program `steps`;
     site: the frame limit word or None; window: the move's distances (applies to a direct move
     only, None: the MRA's windows do not hold), dist: where the winner stands, ends: FINISH HIM
@@ -260,8 +299,11 @@ def play(steps, site, only, right, p2, slot=0, take=None, rst=None, window=None,
     picked first and FINISH HIM starts that many frames later, wait: idle frames to go on for,
     clear: the Clear line is used after that many frames, wrong: the winner is not the picked
     fighter, finish: FINISH HIM is running at the pick, nowin: the loser has won no round
-    (the Mercy waits, message 14), plus: UMK3 Plus"""
-    P = Player(steps, site, only, right, p2, window, slot, dist, wrong, nowin, plus)
+    (the Mercy waits, message 14), plus: UMK3 Plus; rd: the MRA has the fighters' loops (Build 89),
+    chg: the program charges, dizzy / stance: the frame the loser stands dizzy / the winner stands
+    from (0: from the start)"""
+    P = Player(steps, site, only, right, p2, window, slot, dist, wrong, nowin, plus, rd, chg)
+    P.dizzy, P.stance = dizzy <= 0, stance <= 0
     out = P.out
     if fhat is None and finish:
         P.fh_start()
@@ -284,6 +326,10 @@ def play(steps, site, only, right, p2, slot=0, take=None, rst=None, window=None,
             P.fh_start()
         if walk is not None and frames == walk[0]:
             P.dist = walk[1]
+        if dizzy > 0 and frames == dizzy:
+            P.dizzy = True
+        if stance > 0 and frames == stance:
+            P.stance = True
         if P.fp_en and pf < 0:
             pf = 0
         elif pf >= 0 and P.fp_en:
@@ -340,7 +386,8 @@ def main():
             if only_sets and name not in only_sets:
                 continue
             sets += 1
-            assert len(cfg) == 1056, (name, len(cfg))
+            assert len(cfg) in (1056, 1064), (name, len(cfg))
+            rd = len(cfg) == 1064 and any(cfg[1056:1062])      # Build 89: the fighters' loops
             t = cfg[14]
             got = fm.parse_direct(cfg[15:])
             sites, only = got if got else ({}, False)
@@ -365,9 +412,12 @@ def main():
                 out_d = lo - 1 if lo > 0 else hi + 1 if hi != 511 else None      # a distance outside the window
                 # a case: (bench options, model options, site is taken away)
                 cases = []
+                chg = fm.charges(dirs[tt][(c, s)])
                 def case(extra, nosite=False, **kw):
                     kw.setdefault("dist", mid)
                     kw["plus"] = plus
+                    kw["rd"] = rd and "-noready" not in extra
+                    kw["chg"] = chg
                     cases.append((extra + ["-dist", str(kw["dist"]), "-maxf", str(MAXF)], nosite, kw))
                 # the move picked with FINISH HIM running
                 for extra, take, rst, nosite in (([], None, None, False), (["-take", "3"], 3, None, False),
@@ -425,6 +475,24 @@ def main():
                 case(["-wait", "12", "-ends", "5", "-again", "6"], wait=12, ends=5, again=6)
                 case(["-wait", "50", "-ends", "40", "-again", "8"], wait=50, ends=40, again=8)
                 case(["-fhat", "2", "-wait", "3", "-ends", "100", "-take", "30"], fhat=2, wait=3, ends=100, take=30)
+                # Build 89: the fighters' processes. The loser knocked back for a while, the winner getting
+                # over the last hit for a while (a charge waits for that, then holds its button), both;
+                # an MRA without the loops (as before)
+                # (-wait: the frames go on while the move waits)
+                case(["-dizzy", "30", "-wait", "35"], dizzy=30, wait=35)
+                case(["-stance", "25", "-wait", "30"], stance=25, wait=30)
+                case(["-dizzy", "40", "-stance", "15", "-wait", "45"], dizzy=40, stance=15, wait=45)
+                case(["-dizzy", "90", "-stance", "35", "-take", "50", "-wait", "95"], dizzy=90, stance=35, take=50, wait=95)
+                case(["-dizzy", "20", "-ends", "60", "-wait", "25"], dizzy=20, ends=60, wait=25)
+                case(["-noready", "-dizzy", "30", "-stance", "25", "-wait", "35"], dizzy=30, stance=25, wait=35)
+                case(["-dizzy", "30", "-nosite", "-wait", "35"], True, dizzy=30, wait=35)
+                if out_d is not None:
+                    # knocked back, the winner out of the window and walking in later (a charge holds its
+                    # button meanwhile, the player walking); the winner never there
+                    case(["-dizzy", "30", "-stance", "10", "-walk", "60", str(mid), "-wait", "65"],
+                         dizzy=30, stance=10, walk=(60, mid), wait=65, dist=out_d)
+                    case(["-dizzy", "30", "-stance", "10", "-wait", "8", "-ends", "120"],
+                         dizzy=30, stance=10, wait=8, ends=120, dist=out_d)
                 for left in (False, True):
                     for extra, nosite, kw in cases:
                         if nosite and site is None:
@@ -449,7 +517,8 @@ def main():
                                           (["-fhat", "2", "-wait", "4"], dict(fhat=2, wait=4)),
                                           (["-wait", "4", "-clear", "2"], dict(wait=4, clear=2))):
                             extra = extra + ["-dist", str(mid), "-maxf", str(MAXF)]
-                            want = play(steps, site, only, not left, left, slot=s, window=window, wrong=True, dist=mid, plus=plus, **kw)
+                            want = play(steps, site, only, not left, left, slot=s, window=window, wrong=True, dist=mid, plus=plus,
+                                        rd=rd, chg=chg, **kw)
                             have = [l for l in run_bench(bench, cfgfile, fam, c, s, left, extra, other) if l]
                             runs += 1
                             if want != have:
