@@ -61,6 +61,10 @@
 //                     Sound Options, Attract Sound Always On, from frame F on (at_en);
 //                     the units are the set's .cfg attract_a0 / w0 / a1 / w1 (word index in
 //                     the program ROM, the word it becomes, hex) unless given here
+//     -stage F:A:K:R:U
+//                     Stage Order: Random from frame F on (st_en): the stage site at
+//                     program ROM word index A (hex), kind K (0 MOVE @stage,Rd, 1 a one-word
+//                     load), register R (hex), U 1 for UMK3's stage list (MK3's otherwise)
 //     -rdlog FILE LO HI [F0 F1]
 //                     log every CPU read of the words LO-HI (hex word addresses, e.g.
 //                     FF93A57 or 106222) in frames F0-F1: frame, word, PC, data, and
@@ -221,6 +225,8 @@ static size_t cheat_units_sent = 0;
 static uint64_t cheat_report_at = 0;
 static int cheat_en_from = -1, cheat_en_to = -1;          // -cheatmenu: cheats off in these frames
 static int attract_from = -1;                             // -attract: at_en from this frame
+static int stage_from = -1;                               // -stage: st_en from this frame
+static unsigned st_a = 0, st_kind = 0, st_reg = 0, st_umk3 = 0;
 static bool at_over = false;                              // ... with units of its own
 static unsigned at_a[2], at_w[2];
 static FILE *rdlog = nullptr;
@@ -361,6 +367,8 @@ int main(int argc, char **argv)
 			int n = sscanf(argv[++i], "%d:%x:%x:%x:%x", &attract_from, &a0, &w0, &a1, &w1);
 			if (n >= 3) { at_over = true; at_a[0] = a0; at_w[0] = w0; at_a[1] = n >= 5 ? a1 : 0; at_w[1] = n >= 5 ? w1 : 0; }
 		}
+		else if (!strcmp(argv[i], "-stage"))
+			sscanf(argv[++i], "%d:%x:%u:%x:%u", &stage_from, &st_a, &st_kind, &st_reg, &st_umk3);
 		else if (!strcmp(argv[i], "-rdlog")) {
 			rdlog = fopen(argv[++i], "w");
 			rd_lo = strtoul(argv[++i], nullptr, 16);
@@ -447,6 +455,7 @@ int main(int argc, char **argv)
 		at_a[1] = strtoul(cfg["attract_a1"].c_str(), nullptr, 16); at_w[1] = strtoul(cfg["attract_w1"].c_str(), nullptr, 16);
 	}
 	top->at_a0 = at_a[0]; top->at_w0 = at_w[0]; top->at_a1 = at_a[1]; top->at_w1 = at_w[1];
+	top->st_a = st_a & 0x7FFFF; top->st_kind = st_kind & 1; top->st_reg = st_reg & 31; top->st_umk3 = st_umk3 & 1; top->st_en = 0;
 	top->at_en = 0;
 	top->ch_en = 1;
 	top->ch_clr = 0;
@@ -487,6 +496,7 @@ int main(int argc, char **argv)
 		cheat_step();
 		top->ch_en = !(cheat_en_from >= 0 && frame_no >= cheat_en_from && frame_no <= cheat_en_to);
 		top->at_en = attract_from >= 0 && frame_no >= attract_from;
+		top->st_en = stage_from >= 0 && frame_no >= stage_from;
 		ddr_before_edge();
 		bool ce = top->ce_pix;
 		top->clk = 1; top->eval();
