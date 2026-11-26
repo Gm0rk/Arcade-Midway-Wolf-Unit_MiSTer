@@ -42,7 +42,7 @@ import finishing_moves as fm  # noqa: E402
 
 
 def mra_config(sset):
-    """the 1056 configuration bytes of the set's Test MRA"""
+    """the configuration bytes (1056, 1064 from Build 89) of the set's Test MRA"""
     for root, _, files in os.walk(os.path.join(ROOT, "mra")):
         for f in sorted(files):
             if not f.endswith(".mra"):
@@ -53,6 +53,31 @@ def mra_config(sset):
                 c = re.search(r'<rom index="1">\s*<part>([0-9A-F ]+)</part>', d)
                 return bytes.fromhex(c.group(1).replace(" ", ""))
     raise SystemExit(f"no MRA for {sset}")
+
+
+def resumes(dump, family, kst):
+    """{frame: (r1, r2)}: the fighters' processes' resume addresses (process words 0Eh-0Fh, the
+    process in player block words 4-5; None: none), Build 89"""
+    umk3 = family == "umk3"
+    pb = [kst + (7 if umk3 else 5)]
+    pb.append(pb[0] + 0xBB)
+    ram, out, by_frame = {}, {}, {}
+    for line in open(dump):
+        f, w, v = line.split()
+        by_frame.setdefault(int(f), []).append((int(w, 16), int(v, 16)))
+    for f in range(1, max(by_frame) + 1):
+        for w, v in by_frame.get(f, []):
+            ram[w] = v
+        r = []
+        for b in pb:
+            q = ram.get(b + 4, 0) | (ram.get(b + 5, 0) << 16)
+            if 0x01000000 <= q < 0x01400000:
+                q = (q - 0x01000000) >> 4
+                r.append(ram.get(q + 0x0E, 0) | (ram.get(q + 0x0F, 0) << 16))
+            else:
+                r.append(None)
+        out[f] = tuple(r)
+    return out
 
 
 def truth(dump, family, kst):
@@ -126,6 +151,7 @@ def main():
         res = open(os.path.join(keep, "results.txt")).read()
         print("MAME:", " / ".join(l for l in res.split("\n") if l))
         t = truth(dump, family, kst)
+        rs = resumes(dump, family, kst)           # Build 89: the fighters' processes, frame by frame
         if opt.get("--arm") == "on":
             # the move is picked on the first frame: the marker line "N fffff 0" moves there
             lines = open(dump).read().split("\n")
@@ -152,16 +178,34 @@ def main():
         cfgb = mra_config(sset)
         gated = bool(cfgb[15] & fm.FLAG_GATE) and (char, slot) in sites
         lo, hi = fm.gate(table, char, slot)
+        # Build 89: the fighters' loops (MRA bytes 1056-1061): a move that is not a charge waits
+        # for the loser to stand dizzy, a charge for the winner to have stood in the FINISH HIM
+        rd = len(cfgb) >= 1062 and any(cfgb[1056:1062]) and not opt.get("--typed")    # (typed: the bench has no -cfg)
+        a_diz = fm.ROM_BIT + ((cfgb[1056] | cfgb[1057] << 8 | (cfgb[1058] & 7) << 16) << 4) if rd else None
+        a_stn = fm.ROM_BIT + ((cfgb[1059] | cfgb[1060] << 8 | (cfgb[1061] & 7) << 16) << 4) if rd else None
+        chg = fm.charges(fm.core_directs()[table].get((char, slot), ""))
+        seen = [False, False]
         want = None
         for f in sorted(t):
             fh, e1, e2, c1, c2, x1, x2, w1, w2 = t[f]
+            if fh != 3:
+                seen = [False, False]
+            elif rd:
+                for k in (0, 1):
+                    seen[k] = seen[k] or rs[f][k] == a_stn
             if fh != 3 or (e1 == 0) == (e2 == 0):
                 continue
+            if rd:
+                win, los = (1, 0) if e1 == 0 else (0, 1)
+                if chg and not seen[win]:
+                    continue
+                if not chg and rs[f][los] != a_diz:
+                    continue
             if slot != fm.MERCY and (c2 if e1 == 0 else c1) != char:
                 continue
             if slot == fm.MERCY and not (w1 if e1 == 0 else w2):
                 continue                      # Build 61: the game's Mercy needs the loser to have won a round
-            if gated:
+            if gated and not chg:
                 if x1 is None or x2 is None:
                     continue
                 s16 = lambda v: v - 65536 if v & 0x8000 else v
