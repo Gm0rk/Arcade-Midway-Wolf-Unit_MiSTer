@@ -56,6 +56,22 @@
 //  the reader returns its answer in A0 and nothing else, and the program
 //  ROM as the checksums read it is unchanged. A site whose index is 0 is
 //  not used.
+//
+//  The stage site (Build 87). One more site from the MRA's configuration (the
+//  board's `st_a`, `st_kind`, `st_reg`: MK3 / UMK3 config bytes 28-31;
+//  tools/stage_random.py) works while `st_en` is high (OSD Extras, Stage
+//  Order: Random). It is the instruction that gives the game the stage of the
+//  next fight, and on its instruction fetch the engine gives a random stage
+//  instead: kind 0, MK3's per-fight read MOVE @stage,Rd (3 words)
+//  becomes MOVI stage,Rd / NOP; kind 1, UMK3's one-word load from its stage
+//  turn, MOVE *A0,Rd, becomes MOVK stage,Rd (CLR Rd for stage 0). The game
+//  still does the rest: it stores the stage, and the special fighters (the
+//  bosses, Noob Saibot, Smoke and the hidden characters, as the game has
+//  them) still get their own. The stage is one of the family's fighting
+//  stages (UMK3: 16, MK3: 13, st_umk3; tools/stage_random.py STAGES), from
+//  a free-running LFSR when the fetch of the site's
+//  first word begins, never the stage it gave last; it holds for the
+//  site's other words.
 //============================================================================
 
 module wunit_cheat #(parameter N = 16, parameter NP = 4)
@@ -82,6 +98,11 @@ module wunit_cheat #(parameter N = 16, parameter NP = 4)
 	input             dif_en,         // the level sites work
 	input       [3:0] dif_val,        // the level the game gets
 	input      [75:0] dif_a,          // four sites: the index of their CALLA in the program ROM, 19 bits each
+	input             st_en,          // the stage site works (OSD Stage Order: Random)
+	input             st_umk3,        // its stages: UMK3's 16, else MK3's 13
+	input      [18:0] st_a,           // the site: the index of its first word in the program ROM (0: none)
+	input             st_kind,        // 0: MOVE @stage,Rd (3 words) -> MOVI stage,Rd / NOP; 1: a one-word load -> MOVK stage,Rd / CLR Rd
+	input       [4:0] st_reg,         // Rd: {file, register}
 	output reg [15:0] ch_mask,
 	output reg [15:0] ch_data,
 
@@ -286,6 +307,53 @@ always @(posedge clk) begin
 	end
 end
 
+// the stage site: a stage at the start of each fetch of its first word, the
+// same one for its other words
+reg  [15:0] st_lfsr = 16'hACE1;
+reg   [7:0] st_last = 8'hFF;              // the stage given last (FF: none yet)
+reg   [7:0] st_cur  = 8'h00;
+reg         st_m0_d;
+reg         st_h0, st_h1, st_h2;
+reg  [18:0] st_n1, st_n2;
+
+function [7:0] st_list(input umk3, input [3:0] si);
+	if (umk3)
+		case (si)
+			4'd0:  st_list = 8'h00;   4'd1:  st_list = 8'h01;   4'd2:  st_list = 8'h03;   4'd3:  st_list = 8'h04;
+			4'd4:  st_list = 8'h05;   4'd5:  st_list = 8'h06;   4'd6:  st_list = 8'h07;   4'd7:  st_list = 8'h08;
+			4'd8:  st_list = 8'h09;   4'd9:  st_list = 8'h0A;   4'd10: st_list = 8'h0B;   4'd11: st_list = 8'h0C;
+			4'd12: st_list = 8'h0D;   4'd13: st_list = 8'h0E;   4'd14: st_list = 8'h10;   default: st_list = 8'h18;
+		endcase
+	else
+		st_list = (si < 4'd12) ? {4'd0, si} : 8'h12;            // 0-B, then 12h (13 stages)
+endfunction
+
+wire  [4:0] st_cnt  = st_umk3 ? 5'd16 : 5'd13;
+wire [12:0] st_prod = st_lfsr[7:0] * st_cnt;                 // the index: (r * n) / 256, 0 to n-1
+wire  [3:0] st_i    = st_prod[11:8];
+wire  [3:0] st_j    = ({1'b0, st_i} == st_cnt - 5'd1) ? 4'd0 : st_i + 4'd1;
+wire  [7:0] st_pick = (st_list(st_umk3, st_i) == st_last) ? st_list(st_umk3, st_j) : st_list(st_umk3, st_i);
+wire        st_on   = en && st_en && (st_a != 19'd0) && wa_rom && fetch;
+wire        st_m0   = st_on && (wa[18:0] == st_a);
+
+always @(posedge clk) begin
+	st_lfsr <= {st_lfsr[0], st_lfsr[15:1]} ^ (st_lfsr[0] ? 16'hB400 : 16'h0000);
+	st_n1   <= st_a + 19'd1;
+	st_n2   <= st_a + 19'd2;
+	st_m0_d <= st_m0;
+	if (st_m0 && !st_m0_d) begin
+		st_cur  <= st_pick;
+		st_last <= st_pick;
+	end
+	st_h0 <= st_m0;
+	st_h1 <= st_on && !st_kind && (wa[18:0] == st_n1);
+	st_h2 <= st_on && !st_kind && (wa[18:0] == st_n2);
+end
+
+wire [15:0] st_w0 = !st_kind      ? (16'h09C0 | {11'd0, st_reg}) :                        // MOVI IW,Rd
+                    st_cur == 8'd0 ? (16'h5600 | {7'd0, st_reg[3:0], st_reg}) :           // CLR Rd (XOR Rd,Rd)
+                                     (16'h1800 | {6'd0, st_cur[4:0], st_reg});            // MOVK stage,Rd
+
 integer m;
 always @(*) begin
 	ch_mask = 16'h0000;
@@ -312,6 +380,18 @@ always @(*) begin
 		ch_data = {12'd0, dif_val};         // ... the level
 	end
 	if (|dif_h2) begin
+		ch_mask = 16'hFFFF;
+		ch_data = 16'h0300;                 // NOP
+	end
+	if (st_h0) begin
+		ch_mask = 16'hFFFF;
+		ch_data = st_w0;
+	end
+	if (st_h1) begin
+		ch_mask = 16'hFFFF;
+		ch_data = {8'd0, st_cur};           // ... the stage
+	end
+	if (st_h2) begin
 		ch_mask = 16'hFFFF;
 		ch_data = 16'h0300;                 // NOP
 	end
