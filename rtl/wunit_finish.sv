@@ -43,10 +43,11 @@
 //  whose MRA says its distance windows hold (config byte 15 bit 2: the sets
 //  measured in MAME, and UMK3 Plus, measured in HBMAME) a direct move waits until the winner is at
 //  a distance the game takes it at: the window win_q has for the move
-//  (generated from tools/finishing_moves.py's WHERE, 9 pixels wider than what
-//  MAME measured on each side) against the distance between the fighters'
-//  X positions (message 10 too close, 11 too far, each once in a FINISH HIM).
-//  Then it plays the program. The same checks go on while the program plays:
+//  (generated from tools/finishing_moves.py's EXACT, the game's own window,
+//  Build 84) against the distance between the fighters' X positions
+//  (message 10 too close, 11 too far, each once in a FINISH HIM). Then it
+//  plays the program, the winner's own controls held off (mask0, mask1).
+//  The same checks go on while the program plays:
 //  when FINISH HIM ends (message 4) or the winner leaves the window (10 / 11)
 //  the program stops, the controls and the read patch are let go, and the move
 //  stays set; it starts again when the winner is back in the window (or at
@@ -68,6 +69,9 @@
 //    wait     n frames
 //    timing   taps from now on n frames pressed, n' after (also after a
 //             hold or release); one frame
+//    ready    (Build 89) waits for the loser dizzy and the winner in the
+//             window, holds the controls off, waits for the winner to
+//             stand; then SETTLE frames
 //  4 + 4 fits every sequence but one (the tightest that fits: Cyrax's Stage
 //  Fatality, 18 frames allowed from its first button to its third); MK3
 //  1.x's Jax Fatality 1 (five directions) needs 3 + 3. Forward and Back
@@ -96,9 +100,38 @@
 //  window: there the far edge is 68 pixels, not 80 (plus_close_q, PLUS_HI).
 //  Build 73 measured them in HBMAME (which runs Plus): the game takes a Close
 //  move out to 68 pixels and not at 69, and every other move at every distance
-//  of its window (at steps of 10 pixels). The table's windows are 9 pixels wider
-//  than that on each side (MARGIN), so Plus takes the margin off again (win_lo,
-//  win_hi): a move starts only where the game takes it.
+//  of its window (at steps of 10 pixels).
+//  Build 84: the windows are the game's own, exactly (tools/finishing_moves.py
+//  EXACT: the move's condition routine, or measured one pixel at a time in MAME
+//  where it has none). Before, the stock sets' windows were 9 pixels wider on
+//  each side than the steps of 10 that MAME measured, and a move started in
+//  that margin was refused by the game, its firing button going in as an
+//  ordinary attack that ended the FINISH HIM (Human Smoke's Fatality 2 from 81
+//  to 89 pixels). And while a program plays, the winner's own controls are
+//  held off (mask0, mask1), so the fighter stands where the move started and
+//  the player's inputs do not mix with the move's.
+//  Build 89: the fighters must be ready. FINISH HIM comes up 2 to 4 frames
+//  after the last hit, while the loser is still knocked back (after an
+//  uppercut for about 95 frames, across half the stage), and the winner
+//  may still be getting over his own hit, so a move used to go in before
+//  the loser stood dizzy, often at a distance the loser was only passing
+//  through, and the game took it as an attack. The module now follows both
+//  fighters' processes (player block words 4-5; a process's resume address,
+//  its words 0Eh-0Fh, says which loop it sleeps in): rd_diz is the loser's
+//  dizzy loop, rd_stn the winner's stance loop (MRA config bytes 1056-1061,
+//  tools/finish_ready.py). A move starts once the loser stands dizzy and the
+//  winner is in the window; the winner's controls are held off from then on
+//  and the program's READY step (OP_READY, first in a program) waits for the
+//  winner to stand, SETTLE frames. A charge (a released button: chg_q) has to
+//  hold its button for 70 frames, more than is left of a FINISH HIM after an
+//  uppercut once the loser is dizzy: it starts once the winner has stood
+//  in the FINISH HIM (seen1 / seen2) and holds the button (Block with an
+//  attack button, let go after 4 frames) while only the buttons are held off,
+//  so the player still walks to the distance; its READY, before the release,
+//  waits for the loser dizzy and the winner in the window, then holds all
+//  the controls off and waits for the winner to stand (or to hold Block).
+//  Without the two addresses (an MRA from before Build 89) both fighters
+//  count as ready, as before.
 //  Build 74: UMK3 Plus's move tables have 8 moves UMK3's lack (Ermac's
 //  Animality, Friendship and Babality, Classic Sub-Zero's Fatality 2,
 //  Friendship and Babality, Human Smoke's Fatality 1 and Friendship). They are
@@ -124,6 +157,8 @@ module wunit_finish
 	input      [17:0] ram_wa,
 	input      [15:0] ram_wd,
 	input             frame,         // one clock at the start of each running frame
+	input      [18:0] rd_diz,        // the loser's dizzy loop, its resume address (word index in the program ROM; 0: none)
+	input      [18:0] rd_stn,        // the winner's stance loop, the same (MRA config bytes 1056-1061, tools/finish_ready.py)
 	input             fd_on,         // the MRA has a table of direct finisher sites
 	input             fd_only,       // ... and the moves' sequences are not to be typed
 	input             fd_gate,       // ... and the moves' distance windows hold (the MRA's flag)
@@ -135,6 +170,8 @@ module wunit_finish
 	output reg [18:0] fp_wa,
 	output reg [15:0] press0,        // IN0 bits held (active high)
 	output reg [15:0] press1,        // IN1 bits held (active high)
+	output reg [15:0] mask0,         // IN0 bits of the player's own controls held off (active high):
+	output reg [15:0] mask1,         // ... and IN1's: the winner's, while a program plays (Build 84)
 	output reg        info_req,      // one clock: show OSD info message `info`
 	output reg  [7:0] info,          // 4 FINISH HIM is over, 5 not the winner's character,
 	                                 // 6 entered, 7 the MRA has no table, 8 the winner
@@ -156,6 +193,10 @@ module wunit_finish
 reg  [17:0] a_b1, a_b2, a_fh, a_ft; // player blocks, FINISH HIM state, finishing move type
 reg  [17:0] a_o1, a_o2;             // the X positions in the fighters' objects
 reg  [31:4] obj1, obj2;             // the objects (34010 bit addresses)
+reg  [17:0] a_r1, a_r2;             // the resume addresses' low words in the fighters' processes (word 0Eh)
+reg  [17:0] a_r1h, a_r2h;           // ... and their high words (0Fh)
+reg  [31:4] prc1, prc2;             // the processes (player block words 4-5, 34010 bit addresses)
+reg  [15:0] r1lo, r1hi, r2lo, r2hi; // the resume addresses (where each process goes on after its sleep)
 reg  [15:0] x1, x2;                 // the X positions
 reg  [15:0] e1, e2;                 // energy
 reg   [4:0] c1, c2;                 // characters
@@ -175,6 +216,10 @@ always @(posedge clk) begin
 	a_ft <= {2'b00, kstate} + (umk3 ? 18'h17D : 18'h17B);
 	a_o1 <= obj1[31:22] == 10'h004 ? obj1[21:4] + 18'd9 : 18'h3FFFF;
 	a_o2 <= obj2[31:22] == 10'h004 ? obj2[21:4] + 18'd9 : 18'h3FFFF;
+	a_r1 <= prc1[31:22] == 10'h004 ? prc1[21:4] + 18'h0E : 18'h3FFFF;
+	a_r2 <= prc2[31:22] == 10'h004 ? prc2[21:4] + 18'h0E : 18'h3FFFF;
+	a_r1h <= prc1[31:22] == 10'h004 ? prc1[21:4] + 18'h0F : 18'h3FFFF;
+	a_r2h <= prc2[31:22] == 10'h004 ? prc2[21:4] + 18'h0F : 18'h3FFFF;
 
 	w_wr <= ram_wr && kstate != 16'd0;
 	w_a  <= ram_wa;
@@ -186,12 +231,16 @@ always @(posedge clk) begin
 	if (reset) begin
 		obj1 <= 28'd0;
 		obj2 <= 28'd0;
+		prc1 <= 28'd0;
+		prc2 <= 28'd0;
 		fh   <= 16'd0;
 	end
 	else if (w_wr) begin
 		case (w_b1)
 			18'd0: obj1[15:4]  <= w_d[15:4];
 			18'd1: obj1[31:16] <= w_d;
+			18'd4: prc1[15:4]  <= w_d[15:4];
+			18'd5: prc1[31:16] <= w_d;
 			18'd6: c1          <= w_d[4:0];
 			18'd9: e1          <= w_d;
 			18'd12: won1       <= w_d != 16'd0;
@@ -200,6 +249,8 @@ always @(posedge clk) begin
 		case (w_b2)
 			18'd0: obj2[15:4]  <= w_d[15:4];
 			18'd1: obj2[31:16] <= w_d;
+			18'd4: prc2[15:4]  <= w_d[15:4];
+			18'd5: prc2[31:16] <= w_d;
 			18'd6: c2          <= w_d[4:0];
 			18'd9: e2          <= w_d;
 			18'd12: won2       <= w_d != 16'd0;
@@ -208,7 +259,30 @@ always @(posedge clk) begin
 		if (w_a == a_fh) fh <= w_d;
 		if (w_a == a_o1) x1 <= w_d;
 		if (w_a == a_o2) x2 <= w_d;
+		if (w_a == a_r1) r1lo <= w_d;
+		if (w_a == a_r1h) r1hi <= w_d;
+		if (w_a == a_r2) r2lo <= w_d;
+		if (w_a == a_r2h) r2hi <= w_d;
 	end
+end
+
+// Build 89: where the fighters' processes are (tools/finish_ready.py). The
+// loser is ready when its process sleeps in the dizzy loop, the winner when
+// its process sleeps in the stance loop; st_seen: the winner has stood in
+// this FINISH HIM (it has got over its last hit). Without the two addresses
+// (an older MRA) both count as ready, as before.
+wire        rd_on  = rd_diz != 19'd0 && rd_stn != 19'd0;
+wire [31:0] t_diz  = {9'h1FF, rd_diz, 4'h0};
+wire [31:0] t_stn  = {9'h1FF, rd_stn, 4'h0};
+reg         diz1, diz2, stn1, stn2;
+reg         seen1, seen2;
+always @(posedge clk) begin
+	diz1 <= {r1hi, r1lo} == t_diz;
+	diz2 <= {r2hi, r2lo} == t_diz;
+	stn1 <= {r1hi, r1lo} == t_stn;
+	stn2 <= {r2hi, r2lo} == t_stn;
+	seen1 <= fh == 16'd3 && (seen1 || stn1);
+	seen2 <= fh == 16'd3 && (seen2 || stn2);
 end
 
 //////////////////////////////////////////////////////////////////
@@ -219,7 +293,7 @@ end
 //   [15:13] 0 end, 1 tap, 2 hold, 3 release, 4 wait ([7:0] frames),
 //           5 tap timing ([7:4] frames pressed, [3:0] after),
 //           6 direct ([7:0] steps to skip when there is no site, bit 8 watch
-//           for the game taking the move)
+//           for the game taking the move), 7 ready (Build 89)
 //   [9:0]   the inputs: U D F B HP LP HK LK BL RN (bit 9 to bit 0)
 //////////////////////////////////////////////////////////////////
 
@@ -228,6 +302,7 @@ reg  [10:0] idx_q;
 reg  [17:0] win_q;                  // the move's distance window {lowest, highest}
 reg         plus_close_q;           // UMK3 Plus: the move ends in the Close window (shorter there)
 reg         plus_only_q;            // a move only UMK3 Plus has (its tables have 8 that UMK3's lack)
+reg         chg_q;                  // the move's direct program holds its button before its READY (a charge)
 reg  [10:0] pc;
 /* verilator lint_off UNUSEDSIGNAL */
 reg  [15:0] step;                   // [12:10] unused
@@ -261,15 +336,10 @@ end
 //////////////////////////////////////////////////////////////////
 
 localparam   [8:0] PLUS_HI = 9'd68;              // Plus's Close far edge (tools/finishing_moves.py PLUS_FAR)
-localparam   [8:0] MARGIN  = 9'd9;               // what the table's windows are wider than measured (tools/finishing_moves.py GATE)
-wire         [8:0] tab_lo  = win_q[17:9];        // 0: no lower limit
-wire         [8:0] tab_hi  = win_q[8:0];         // 511: no upper limit
-// UMK3 Plus's windows are the distances MAME measured (Build 73), no margin: the
-// stock sets' windows are wider by MARGIN on each side because their edges were
-// only measured in steps of 10 pixels, and a move started in that margin is
-// refused by the game and goes in as an ordinary attack
-wire         [8:0] win_lo = (fd_plus && tab_lo != 9'd0) ? tab_lo + MARGIN : tab_lo;
-wire         [8:0] win_hi = !fd_plus ? tab_hi : plus_close_q ? PLUS_HI : tab_hi == 9'd511 ? tab_hi : tab_hi - MARGIN;
+// the game's own window, both edges inclusive (Build 84: exact, no margin);
+// UMK3 Plus's Close moves end at PLUS_HI, not 80
+wire         [8:0] win_lo = win_q[17:9];         // 0: no lower limit
+wire         [8:0] win_hi = (fd_plus && plus_close_q) ? PLUS_HI : win_q[8:0];   // 511: no upper limit
 wire signed [16:0] dx     = $signed({x1[15], x1}) - $signed({x2[15], x2});
 wire        [16:0] ndx    = 17'd0 - dx;
 wire        [16:0] gap    = dx[16] ? ndx : dx;
@@ -281,7 +351,9 @@ wire               too_far  = win_hi != 9'd511 && gap > {8'd0, win_hi};
 //////////////////////////////////////////////////////////////////
 
 localparam [7:0] LEAD = 8'd10;
-localparam [2:0] OP_TAP = 3'd1, OP_HOLD = 3'd2, OP_REL = 3'd3, OP_WAIT = 3'd4, OP_TIME = 3'd5, OP_DIRECT = 3'd6;
+localparam [7:0] SETTLE = 8'd2;    // frames from READY to the next step
+localparam [2:0] OP_TAP = 3'd1, OP_HOLD = 3'd2, OP_REL = 3'd3, OP_WAIT = 3'd4, OP_TIME = 3'd5, OP_DIRECT = 3'd6,
+                 OP_READY = 3'd7;
 
 reg   [1:0] lk;                    // looking the pick up: 1 address, 2 read, 3 start
 reg   [2:0] pick_slot;
@@ -308,6 +380,16 @@ assign fd_a = {pick_char, pick_slot};
 reg         fd_has;                // the pick has a site
 reg  [18:0] fd_site;
 reg         watch;                 // the game's taking the move ends the program
+reg         take;                  // the winner's controls are all held off (else, while the program
+                                   // holds a button before its READY, only the buttons: the player walks)
+
+// Build 89: the fighters are ready for the move: the loser stands dizzy and
+// the winner is at the move's distance (a direct move in a set whose windows
+// hold); at READY the winner must also stand (or hold Block)
+wire        los_diz = !rd_on || (p2 ? diz1 : diz2);
+wire        win_stn = !rd_on || (p2 ? stn2 : stn1);
+wire        win_seen = !rd_on || (p2 ? seen2 : seen1);
+wire        bad_win = fd_has && fd_gate && (too_near || too_far);
 
 // the inputs as the winner's IN0 / IN1 bits (MAME's midwunit.cpp MK3
 // ports: IN0 P1 U D L R HP BL HK in bits 0-6, P2 in bits 8-14; IN1 P1 LP
@@ -322,6 +404,13 @@ always @(posedge clk) begin
 	idx_a  <= {table_id == 2'd2, pick_char, pick_slot};
 	press0 <= !run ? 16'h0000 : p2 ? {1'b0, pad0, 8'h00} : {9'h000, pad0};
 	press1 <= !run ? 16'h0000 : p2 ? {9'h000, pad1, 4'h0} : {13'h0000, pad1};
+	// the winner's own controls (all of them, not Start or the coins) are off
+	// while the program plays: the fighter does not walk out of the window,
+	// and nothing the player holds mixes with the move's inputs. Build 89:
+	// while a charge holds its button before its READY only the buttons are
+	// off (the player walks to the distance), and until then nothing is
+	mask0  <= !run ? 16'h0000 : take ? (p2 ? 16'h7F00 : 16'h007F) : held != 10'd0 ? (p2 ? 16'h7000 : 16'h0070) : 16'h0000;
+	mask1  <= !run ? 16'h0000 : (take || held != 10'd0) ? (p2 ? 16'h0070 : 16'h0007) : 16'h0000;
 end
 
 always @(posedge clk) begin
@@ -392,7 +481,13 @@ always @(posedge clk) begin
 					info_req <= 1'b1;
 				end
 			end
-			else if (fd_on && fd_qh[3] && fd_gate && (too_near || too_far)) begin
+			else if (chg_q ? !win_seen : !los_diz) begin
+				// Build 89: a charge waits for the winner to have got over the last
+				// hit (it has stood in this FINISH HIM), any other move for the loser
+				// to stand dizzy (until then the loser may still be knocked back
+				// through the move's distance)
+			end
+			else if (!chg_q && fd_on && fd_qh[3] && fd_gate && (too_near || too_far)) begin
 				// a direct move at a distance the game does not take it at: wait for the winner
 				if (too_near) w_near <= 1'b1; else w_far <= 1'b1;
 				if (too_near ? !w_near : !w_far) begin
@@ -405,6 +500,9 @@ always @(posedge clk) begin
 				fd_site <= {fd_qh[2:0], fd_ql};
 				watch   <= 1'b0;
 				fp_en   <= 1'b0;
+				// the winner's controls: all held off from the start, but for a
+				// charge (then from its READY)
+				take    <= !chg_q;
 				run  <= 1'b1;
 				pc   <= idx_q;
 				on    <= 1'b0;
@@ -428,8 +526,9 @@ always @(posedge clk) begin
 		info     <= 8'd6;
 		info_req <= 1'b1;
 	end
-	else if (frame && run && (fh != 16'd3 || (fd_has && fd_gate && (too_near || too_far)))) begin
-		// FINISH HIM is over, or the winner has left the move's distances: the
+	else if (frame && run && (fh != 16'd3 || (take && bad_win))) begin
+		// FINISH HIM is over, or the winner has left the move's distances (once
+		// the controls are held off; a charge's player walks there first): the
 		// program stops, the move stays set
 		run      <= 1'b0;
 		held     <= 10'd0;
@@ -477,6 +576,32 @@ always @(posedge clk) begin
 					t_on  <= step[7:4];
 					t_off <= step[3:0];
 					left  <= 8'd1;
+				end
+				OP_READY: begin
+					// Build 89: the loser stands dizzy and the winner is at the
+					// distance: the controls are held off (all of them); then the
+					// winner stands (or holds Block): on after SETTLE frames. Until
+					// then the step is looked at again every frame
+					left <= 8'd1;
+					if (!(los_diz && !bad_win)) begin
+						pc <= pc;
+						if (los_diz) begin
+							if (too_near) w_near <= 1'b1; else w_far <= 1'b1;
+							if (too_near ? !w_near : !w_far) begin
+								info     <= too_near ? 8'd10 : 8'd11;
+								info_req <= 1'b1;
+							end
+						end
+					end
+					else if (!take || !(win_stn || held[1])) begin
+						pc   <= pc;
+						take <= 1'b1;
+					end
+					else begin
+						left  <= SETTLE;
+						// the side the winner faces now (a charge's player has walked)
+						right <= p2 ? $signed(x1) > $signed(x2) : $signed(x2) > $signed(x1);
+					end
 				end
 				OP_DIRECT: begin
 					left <= 8'd1;
