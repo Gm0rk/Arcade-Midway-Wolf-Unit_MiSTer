@@ -34,6 +34,30 @@ its two MAME sets (rev 1.21, rev 1.2A), from one file, 15 cheats of which 9 are 
 A cheat with options (the Hangtimes' teams on fire, the opponents at once, the
 palettes in WWF) is one entry per option; where the file's options are an
 Enabled / Disabled pair (UMK3's "Always have ...") only Enabled is an entry.
+
+Build 82 added five cheats of the core's own to the three UMK3 sets (no MAME cheat: their
+MAME_NAMES entry is None), found in the games' code and checked in MAME 0.289 on all three:
+
+  Enable Mileena, Enable Ermac, Enable Classic Sub-Zero
+      the game's enable word of each hidden character (main RAM words 621Eh, 621Fh, 6220h;
+      characters 11h, 14h, 15h), read as 0001. The game sets them at power-on from its CMOS
+      adjustments 1Fh, 20h, 21h (EDB0h = on; the Ultimate Kombat Kode unlock) and reads them
+      on the select screen (spots 8, 9 and A of its grid, the middle of the second row, are
+      skipped while the word is 0) and in its stage choice. Each one alone opens only its own
+      spot; picked, the fight starts with that character. "Hiddens on Char Select" (the MAME
+      cheat) takes out the select screen's three tests instead, all at once.
+  Play as Human Smoke
+      the CMP A0,A10 (480Ah) of the code the game waits for when a human player has picked
+      Smoke (held 32 frames on the battle screen), read as CMP A10,A10 (494Ah): Smoke turns
+      into Human Smoke (16h) before the fight, P1 and P2. Rev 1.2 FF82763h, 1.1 and 1.0 FF82761h.
+  (Stages Without Repeats, the fifth, is out again in Build 86: it changed the turn only from
+  the fifth fight on, C E B D being the first four either way. Build 86's Stage cheats, a held
+  stage byte per stage in UMK3 and MK3, are out again in Build 88: OSD Extras, Stage Order:
+  Random (Build 87, rtl/wunit_cheat.sv's stage site, tools/stage_random.py) does what Gm0rk
+  wanted them for.)
+
+The MAME runs (scripts in the session, not in the repository) held each RAM word with a read
+tap that returns 0001 and wrote the ROM words from frame 300, which is what the units do.
 """
 
 CHEATS = {
@@ -89,6 +113,9 @@ CHEATS = {
 		('Always Play Galaxian', [(0x010622E, 0x0064, 0x00FF, 0, None)]),
 		('Animality Needs No Mercy', [(0x01062B1, 0x0001, 0x00FF, 0, None)]),
 		('Bloody Floors', [(0xFFB12F3, 0x0100, 0xFFFF, 0, 0x000C)]),
+		('Enable Classic Sub-Zero', [(0x0106220, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Ermac', [(0x010621F, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Mileena', [(0x010621E, 0x0001, 0xFFFF, 0, None)]),
 		('Fast Uppercut Recovery', [(0x01062BE, 0x0001, 0x00FF, 0, None)]),
 		('Hiddens on Char Select', [(0xFFA6811, 0x0300, 0xFFFF, 0, 0xCA01), (0xFFA6F45, 0x0300, 0xFFFF, 0, 0xCA0F), (0xFFA6F4C, 0x0300, 0xFFFF, 0, 0xCA08), (0xFFA6F53, 0x0300, 0xFFFF, 0, 0xCA01)]),
 		('Hit Anywhere (P1 + P2)', [(0xFFAFF90, 0xC004, 0xFFFF, 0, 0xC93E)]),
@@ -104,11 +131,15 @@ CHEATS = {
 		('P2 Drain all Energy Now!', [(0x0106161, 0x0000, 0x00FF, 1, None)]),
 		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
 		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
+		('Play as Human Smoke', [(0xFF82763, 0x494A, 0xFFFF, 0, 0x480A)]),
 		('Single Opponent Endurance', [(0xFF809CC, 0xC00B, 0xFFFF, 0, 0xC90B), (0xFF80C26, 0xC00B, 0xFFFF, 0, 0xC90B)]),
 		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
 	],
 	'umk3r11': [
 		('Always Play Galaxian', [(0x010622E, 0x0064, 0x00FF, 0, None)]),
+		('Enable Classic Sub-Zero', [(0x0106220, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Ermac', [(0x010621F, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Mileena', [(0x010621E, 0x0001, 0xFFFF, 0, None)]),
 		('Fast Uppercut Recovery', [(0x01062BE, 0x0001, 0x00FF, 0, None)]),
 		('Infinite Fatality Time', [(0xFF812D5, 0xC0F2, 0xFFFF, 0, 0x3DCB)]),
 		('Infinite Time', [(0xFF80DC6, 0xC0D7, 0xFFFF, 0, 0x142A), (0xFF80DC7, 0x0300, 0xFFFF, 0, 0xCFD7)]),
@@ -121,10 +152,14 @@ CHEATS = {
 		('P2 Drain all Energy Now!', [(0x0106161, 0x0000, 0x00FF, 1, None)]),
 		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
 		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
+		('Play as Human Smoke', [(0xFF82761, 0x494A, 0xFFFF, 0, 0x480A)]),
 		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
 	],
 	'umk3r10': [
 		('Always Play Galaxian', [(0x010622E, 0x0064, 0x00FF, 0, None)]),
+		('Enable Classic Sub-Zero', [(0x0106220, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Ermac', [(0x010621F, 0x0001, 0xFFFF, 0, None)]),
+		('Enable Mileena', [(0x010621E, 0x0001, 0xFFFF, 0, None)]),
 		('Fast Uppercut Recovery', [(0x01062BE, 0x0001, 0x00FF, 0, None)]),
 		('Infinite Fatality Time', [(0xFF812D5, 0xC0F2, 0xFFFF, 0, 0x3DCB)]),
 		('Infinite Time', [(0xFF80DC6, 0xC0D7, 0xFFFF, 0, 0x142A), (0xFF80DC7, 0x0300, 0xFFFF, 0, 0xCFD7)]),
@@ -137,6 +172,7 @@ CHEATS = {
 		('P2 Drain all Energy Now!', [(0x0106161, 0x0000, 0x00FF, 1, None)]),
 		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
 		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
+		('Play as Human Smoke', [(0xFF82761, 0x494A, 0xFFFF, 0, 0x480A)]),
 		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
 	],
 	'wwfmania': [
@@ -639,6 +675,7 @@ CHEATS = {
 # option index or None)}. A cheat with options (the parameter of the MAME cheat) has one menu
 # entry per option; the index counts the options from the first, whatever their values.
 # tools/verify_cheats_mame.py switches the MAME cheat on in a patched MAME and compares.
+# (None, None): the core's own cheat, no MAME cheat (see the top of this file).
 MAME_NAMES = {
 	'mk3': {
 		'Always Play Galaxian': ('Always Play Galaxian Before Match', None),
@@ -662,6 +699,9 @@ MAME_NAMES = {
 		'Always Play Galaxian': ('Always Play Galaxian before a 2 player Match', None),
 		'Animality Needs No Mercy': ("Animality Doesn't Need Mercy", None),
 		'Bloody Floors': ('Bloody Floors', None),
+		'Enable Classic Sub-Zero': (None, None),
+		'Enable Ermac': (None, None),
+		'Enable Mileena': (None, None),
 		'Fast Uppercut Recovery': ('Always have Fast Uppercut Recovery', 0),
 		'Hiddens on Char Select': ('Enable Hiddens On Character Select Screen', None),
 		'Hit Anywhere (P1 + P2)': ('Hit Anywhere (Both Players)', None),
@@ -677,6 +717,7 @@ MAME_NAMES = {
 		'P2 Drain all Energy Now!': ('P2 Drain all Energy Now!', None),
 		'P2 Infinite Energy': ('P2 Infinite Energy', None),
 		'P2 Infinite Turbo': ('P2 Infinite Turbo', None),
+		'Play as Human Smoke': (None, None),
 		'Single Opponent Endurance': ('Enable Single Opponent Endurance Matches', None),
 		'Unlimited Run': ('Always have Unlimited Run', 0),
 	},
