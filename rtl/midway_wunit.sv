@@ -45,6 +45,10 @@
 //      read the difficulty and the engine returns MOVI level,A0 and a NOP
 //      for them while the OSD option is on (dif_en, dif_val, dif_a; see
 //      wunit_cheat.sv)
+//    - Stage Order: Random (MK3, UMK3; Build 87): the MRA names the
+//      instruction that gives the game the next fight's stage and the engine
+//      gives a random stage there instead (st_en, st_umk3, st_a, st_kind,
+//      st_reg; see wunit_cheat.sv)
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 //============================================================================
@@ -146,6 +150,14 @@ module midway_wunit
 	input             dif_en,
 	input       [3:0] dif_val,
 	input      [75:0] dif_a,
+
+	// Stage Order: Random (MK3, UMK3): the stage site (the MRA's: its first
+	// word in the program ROM, its kind and register) and the stage list
+	input             st_en,
+	input             st_umk3,
+	input      [18:0] st_a,
+	input             st_kind,
+	input       [4:0] st_reg,
 
 	// main RAM writes as the bus takes them (the Kombat Kode player watches
 	// the game's state variable)
@@ -537,6 +549,11 @@ wunit_cheat cheat
 	.dif_en   (dif_en),
 	.dif_val  (dif_val),
 	.dif_a    (dif_a),
+	.st_en    (st_en),
+	.st_umk3  (st_umk3),
+	.st_a     (st_a),
+	.st_kind  (st_kind),
+	.st_reg   (st_reg),
 	.ch_mask  (ch_mask),
 	.ch_data  (ch_data),
 	.pk_req   (pk_req),
