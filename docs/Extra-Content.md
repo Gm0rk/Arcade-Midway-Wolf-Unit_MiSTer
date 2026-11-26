@@ -28,7 +28,7 @@ the codes, the full lists.
 | Move List window | 15 fighters | 23 fighters | - | - | - | - |
 | Fixed AI Difficulty (the CPU's difficulty) | Off, 0 to 9 | Off, 0 to 9 | Off, 1 to 10 | Off, 1 to 10 | Off, 1 to 5 | - (the game never reads it) |
 | Sound Options (attract sound never lowered) | Yes | Yes | - | Yes | - | - |
-| Cheats (MAME's, and on UMK3 five of the core's own, in the Cheats menu) | up to 15 | up to 26 | up to 42 | 9 | up to 38 | 16 |
+| Cheats (MAME's, and on UMK3 four of the core's own, in the Cheats menu) | up to 15 | up to 25 | up to 42 | 9 | up to 38 | 16 |
 | Secret Code List | - | - | - | 161 players, 25 codes | up to 40 players, 47 NBA players, 13 codes | - |
 | Patched ROM option | - | Spear Voice Fix | - | - | - | - |
 
