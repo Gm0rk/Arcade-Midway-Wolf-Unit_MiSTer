@@ -52,21 +52,21 @@ listed in [Extra content](docs/Extra-Content.md).
 
 Built with Quartus Prime 17.0.2 Lite for the DE10-Nano (Cyclone V
 5CSEBA6U23I7), timing model Slow 1100 mV 100 C. Timing and resource use are
-from the compilation of the first release (2026-11-26).
+from the latest compilation (2026-11-27).
 
 Timing is met on every clock, and on every hold, recovery, removal and minimum
 pulse width check. The margins move a little with every compilation.
 
 | Clock | Frequency | Setup slack |
 |---|---|---|
-| System (core PLL) | 96 MHz | 0.060 ns |
-| HDMI PLL | 148.54 MHz | 0.401 ns |
+| System (core PLL) | 96 MHz | 0.459 ns |
+| HDMI PLL | 148.54 MHz | 0.206 ns |
 
-Every other clock has at least 3.9 ns of setup slack.
+Every other clock has at least 4.1 ns of setup slack.
 
 | Resource | Used |
 |---|---|
-| Logic (ALMs) | 30,875 / 41,910 (74 %) |
+| Logic (ALMs) | 31,033 / 41,910 (74 %) |
 | Block RAM (M10K blocks) | 452 / 553 (82 %) |
 | DSP blocks | 67 / 112 (60 %) |
 
