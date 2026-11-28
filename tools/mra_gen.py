@@ -64,7 +64,11 @@
 #  index in the program ROM of the first word of a CALLA of the game's
 #  adjustment reader that reads the difficulty (low byte first; zeros: none;
 #  tools/ai_level.py sites(); the board shows MOVI level,A0 / NOP for it
-#  while the OSD option is on, rtl/wunit_cheat.sv), 40 bytes in all.
+#  while the OSD option is on, rtl/wunit_cheat.sv), 40 bytes in all. Build
+#  94: WWF and the Hangtimes carry their state word too (tools/ai_level.py
+#  state_word(), 1: attract mode, where the board turns the option off): its
+#  low 16 bits in bytes 12-13, as MK3 / UMK3's state variable, and bits 17-16
+#  in byte 40, then a 0, 42 bytes in all.
 #  DIP switches: none. The core has every game's switches in its own OSD
 #  page (with Service Credit and Tilt), MAME's defaults first; a family
 #  left out of OSD_DIPS would get MAME's as <switches>.
@@ -674,6 +678,18 @@ def kode_state(entries, family, files, plus=False):
     return kombat_kodes.config(family, bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]), plus)
 
 
+def attract_state(entries, family, files):
+    """Config bytes 12-13 and 40 (Build 94, WWF and the Hangtimes): the main
+    RAM word of the game's state, 1 in attract mode, where the board turns
+    Fixed AI Difficulty off (0: none or not found). Needs the ROM files."""
+    if family not in ai_level.STATE_FAMILIES:
+        return 0
+    img, _ = assemble(entries, files)
+    if img is None:
+        return 0
+    return ai_level.state_word(bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE])) or 0
+
+
 def level_word(entries, family, files):
     """Config bytes 16-17: the main RAM word of the CPU opponent's level (MK3,
     UMK3; 0: none or not found). Needs the ROM files."""
@@ -904,7 +920,7 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
     if alt:
         lines.append(f"0x{alt:07X} program ROM again with the cut-content patches (OSD)")
     lines.append("\t</romstruct>")
-    cfg = [GAME_IDS[family]] + slotmap + [0xFF, (alt >> 13) & 0xFF, alt >> 21, kst & 0xFF, kst >> 8]
+    cfg = [GAME_IDS[family]] + slotmap + [0xFF, (alt >> 13) & 0xFF, alt >> 21, kst & 0xFF, (kst >> 8) & 0xFF]
     att = attract_sound.config(prog) if prog and family in attract_sound.FAMILIES else b""
     sit = ai_level.site_config(prog) if prog and family in ai_level.SITE_FAMILIES else b""
     cheat_lines = wolf_cheats.mra_lines(game.name, prog)
@@ -941,6 +957,11 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
                 if len(cfg) > finish_ready.CFG_AT:
                     raise SystemExit(f"{game.name}: {len(cfg)} config bytes before the ready loops' {finish_ready.CFG_AT}")
                 cfg += [0] * (finish_ready.CFG_AT - len(cfg)) + list(rd)
+    if family in ai_level.STATE_FAMILIES and kst:
+        # Build 94: the state word's bits 17-16 (byte 40), then a 0
+        if len(cfg) > ai_level.STATE_HI_AT:
+            raise SystemExit(f"{game.name}: {len(cfg)} config bytes before the state word's byte {ai_level.STATE_HI_AT}")
+        cfg += [0] * (ai_level.STATE_HI_AT - len(cfg)) + [kst >> 16, 0]
     lines.append('\t<rom index="1">')
     lines.append("\t\t<part>" + " ".join(f"{b:02X}" for b in cfg) + "</part>")
     lines.append("\t</rom>")
@@ -1038,6 +1059,7 @@ def main():
         entries, slotmap = rom_layout(rs)
         alt = add_cut_content(entries, slotmap, family, md5files)
         kst = kode_state(entries, family, md5files, plus=bool(hack_of(g.name) and hack_of(g.name).plus))
+        kst = kst or attract_state(entries, family, md5files)   # Build 94: WWF's, the Hangtimes' state
         fin, fdb = finish_table(entries, family, md5files, gate=not hack_of(g.name) or hack_of(g.name).plus)   # UMK3 Plus too (Build 72: its windows are UMK3's, see finishing_moves.py PLUS_CLOSE)
         lvl = level_word(entries, family, md5files)
         img0, md5 = assemble(entries, md5files)
@@ -1089,7 +1111,7 @@ def main():
         print(f"{g.name:12s} {GAME_IDS[family]} slots "
               + "".join("-" if x == 0xFF else str(x) for x in slotmap)
               + (f" cut {alt:#x}" if alt else "")
-              + (f" kodes {kst:#x}" if kst else "")
+              + ((f" state {kst:#x}" if family in ai_level.STATE_FAMILIES else f" kodes {kst:#x}") if kst else "")
               + (f" level {lvl:#x}" if lvl else "")
               + ((f" secrets {fin}" if family == "nbahangt" else f" finish {fin}") if fin else "")
               + (f" direct {sum(1 for i in range(256) if fdb[17 + 4 * i + 3] & 0x80)}"
