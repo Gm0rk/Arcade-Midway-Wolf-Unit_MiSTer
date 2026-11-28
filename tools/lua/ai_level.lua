@@ -5,7 +5,9 @@
 -- from power-on, match after match (the player wins every round, or loses
 -- every one: AI_PLAY), and writes what the word does; with AI_LEVEL it also
 -- does what the core's board does (rtl/midway_wunit.sv): every write to the
--- word of a value under 10 stores the chosen level instead.
+-- word of a value under 10 stores the chosen level instead, but in attract
+-- mode (the state variable 1: the demo fights set their own level, and
+-- UMK3's Rain against Shao Kahn freezes at another; Build 93).
 --
 -- Environment:
 --   AI_OUT     results file
@@ -70,7 +72,7 @@ local frame = 0
 local a0 = 0x01000000 + word * 16
 tap = space:install_write_tap(a0, a0 + 15, "level", function(offset, data, mask)
 	out:write(string.format("w %d %d %x\n", frame, data & 0xFFFF, cpu.state["PC"].value))
-	if pin >= 0 and (data & 0xFFFF) < 10 and frame >= pin_from and (pin_to == 0 or frame < pin_to) then return pin end
+	if pin >= 0 and (data & 0xFFFF) < 10 and rd(kst) ~= 1 and frame >= pin_from and (pin_to == 0 or frame < pin_to) then return pin end
 end)
 
 local fields = {}
