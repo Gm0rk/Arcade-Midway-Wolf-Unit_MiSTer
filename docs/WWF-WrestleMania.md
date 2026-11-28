@@ -127,7 +127,15 @@ where those places are in each revision.
   shows the next time the game reads the adjustment (the next match).
 - It turns itself off while a test menu is selected (the Test button, Service
   Mode, or the Test Switch DIP set to On), like the cheats.
-- It needs the MRAs of the same release as the core: the MRA names the calls.
+- **Not in attract mode** (Build 94): the attract mode's demo matches read
+  the GAME DIFFICULTY too, and with the option on they played differently
+  from the game's own. Now they get the adjustment as the operator set it.
+  The core knows the attract mode by the game's state word, which is 1 for
+  all of it (the MRA names the word for each set). A game you start plays
+  at the level you pick from its first match: the game reads the difficulty
+  when a match starts, in another state.
+- It needs the MRAs of the same release as the core: the MRA names the calls
+  and the state word.
 - All four sets were run in MAME with the first call replaced by `MOVI
   level,A0` and a no-op: on the factory settings the game's call comes back
   with 5, and with the call replaced by 8 it comes back with 8. The second
