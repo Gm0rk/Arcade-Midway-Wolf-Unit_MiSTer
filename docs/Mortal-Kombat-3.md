@@ -349,6 +349,10 @@ first. Off leaves the game's own curve.
   the level it had. Set back to Off in a game, the level stays where it is
   and the game's own curve carries on from there.
 - It is for 1-player games; a 2-player game has no CPU opponent.
+- **Not in attract mode** (Build 93): the attract mode's demo fights set a
+  level of their own (5) and keep it, so they play as the game made them. A
+  game you start still plays every fight at the chosen level: the game sets
+  the level on the fighter select screen.
 - **Motaro and Shao Kahn do not follow it:** the game's code for them never
   reads the level, so they play the same at every setting (measured in
   Ultimate Mortal Kombat 3; the program of every MK3 revision has the same
