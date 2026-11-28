@@ -20,3 +20,18 @@ set_multicycle_path -hold  -end 1 -from [get_registers {*|tms34010:cpu|*}] -to [
 # therefore have three clocks; two are claimed.
 set_multicycle_path -setup -end 2 -from [get_registers {*|Hq2x:Hq2x|Blend:blender|*}] -to [get_registers {*|Hq2x:Hq2x|Blend:blender|*}]
 set_multicycle_path -hold  -end 1 -from [get_registers {*|Hq2x:Hq2x|Blend:blender|*}] -to [get_registers {*|Hq2x:Hq2x|Blend:blender|*}]
+
+# HDMI scaler (sys/ascal.vhd, the framework's; Build 95): its output counters
+# run on the HDMI clock (148.5 MHz, 6.73 ns), and the line counter's update
+# from the pixel counter (o_hcpt -> o_vcpt) is the domain's thinnest path:
+# +0.11 to +0.62 ns over the Test compiles, and -0.061 ns in the Production
+# compile of Build 94 (the same RTL that met +0.617 ns in Test: only the
+# placement differs). The framework is not changed, and the seed stays 1
+# Instead the Fitter alone is given 0.25 ns less on the HDMI clock's setup checks, so it places and routes the
+# scaler for that margin; the Timing Analyzer (quartus_sta: the compile's
+# timing report and tools/timing_paths.tcl) checks the true requirement.
+if {[info exists ::TimeQuestInfo(nameofexecutable)] && [string equal "quartus_fit" $::TimeQuestInfo(nameofexecutable)]} {
+	set_clock_uncertainty -add -setup \
+		-from [get_clocks {pll_hdmi|pll_hdmi_inst|altera_pll_i|*[0].*|divclk}] \
+		-to   [get_clocks {pll_hdmi|pll_hdmi_inst|altera_pll_i|*[0].*|divclk}] 0.250
+}
