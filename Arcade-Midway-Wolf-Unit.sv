@@ -509,7 +509,9 @@ always @(posedge clk_sys) if (reset) at_on <= status[10];
 // FF, bytes 10-11 where a patched copy of the program ROM starts (8 KB
 // units, little endian; 0: none), bytes 12-13 the word in main RAM of the
 // game's state variable that the Kombat Kode and finishing move players
-// watch (MK3, UMK3; little endian; 0: none), byte 14 the finishing moves'
+// watch (MK3, UMK3; little endian; 0: none; Build 94: on WWF and the
+// Hangtimes the one Fixed AI Difficulty watches, bits 17-16 of the word in
+// byte 40; tools/ai_level.py state_word()), byte 14 the finishing moves'
 // table on MK3 / UMK3 (rtl/wunit_finish.sv: 0 none, 1 UMK3 / MK3 2.x, 2
 // MK3 1.x) and on the Hangtimes the secret player variant
 // (tools/hangtime_secrets.py: 0 none, 1 NBA Hangtime, 2-4 Maximum
@@ -521,7 +523,10 @@ always @(posedge clk_sys) if (reset) at_on <= status[10];
 // 16-bit little endian word (the low 16 bits of the word address of the
 // move's table entry's frame limit in the program ROM), then one in which
 // bit 15 says there is a site and bits 2-0 are the address's bits 18-16.
-// Older MRAs end at byte 9, 11, 13 or 15.
+// Open Ice, WWF and the Hangtimes: bytes 28-39 the Fixed AI Difficulty's
+// sites (below), then (WWF, the Hangtimes; Build 94) bytes 40-41 the state
+// word's bits 17-16 and a 0.
+// Older MRAs end at byte 9, 11, 13 or 15 (WWF and the Hangtimes at 39).
 //////////////////////////////////////////////////////////////////
 
 localparam G_MK3      = 3'd0;    // Mortal Kombat 3
@@ -569,9 +574,9 @@ end
 // each ROM download, as MAME starts with it zeroed.
 //////////////////////////////////////////////////////////////////
 
-reg   [7:0] cfg [0:39];              // the configuration bytes as they arrive
+reg   [7:0] cfg [0:41];              // the configuration bytes as they arrive
 reg  [15:0] cfg_alt;                 // patched program copy, 8 KB units (0: none)
-reg  [15:0] cfg_kstate;              // the game's state variable, word in main RAM (0: none)
+reg  [17:0] cfg_kstate;              // the game's state variable, word in main RAM (0: none; bits 17-16 from byte 40 on WWF and the Hangtimes)
 reg  [15:0] cfg_lvl;                 // the CPU opponent's level word, word in main RAM (0: none; MK3, UMK3)
 reg   [1:0] cfg_fin;                 // the finishing moves' table (0: none)
 reg   [2:0] cfg_ht;                  // the Hangtimes' secret player variant (0: none)
@@ -650,8 +655,10 @@ always @(posedge clk_sys) begin
 		cfg[37] <= 8'd0;
 		cfg[38] <= 8'd0;
 		cfg[39] <= 8'd0;
+		cfg[40] <= 8'd0;
+		cfg[41] <= 8'd0;
 	end
-	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr < 27'd40) begin
+	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr < 27'd42) begin
 		cfg[ioctl_addr[5:0]]         <= ioctl_dout[7:0];
 		cfg[ioctl_addr[5:0] + 6'd1]  <= ioctl_dout[15:8];
 	end
@@ -663,7 +670,7 @@ always @(posedge clk_sys) begin
 	game_id   <= cfg[0][2:0];
 	gfx_slots <= {cfg[8], cfg[7], cfg[6], cfg[5], cfg[4], cfg[3], cfg[2], cfg[1]};
 	cfg_alt   <= {cfg[11], cfg[10]};
-	cfg_kstate <= {cfg[13], cfg[12]};
+	cfg_kstate <= {(cfg[0][2:0] == G_WWF || cfg[0][2:0] == G_NBAHANGT) ? cfg[40][1:0] : 2'b00, cfg[13], cfg[12]};
 	cfg_lvl   <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg[17], cfg[16]} : 16'd0;
 	cfg_fin   <= (cfg[0][2:0] != G_MK3 && cfg[0][2:0] != G_UMK3) || cfg[14] > 8'd2 ? 2'd0 : cfg[14][1:0];
 	cfg_ht    <= cfg[0][2:0] != G_NBAHANGT || cfg[14] > 8'd4 ? 3'd0 : cfg[14][2:0];
@@ -878,9 +885,15 @@ wire movelist_on = is_mk && status[117];  // OSD Move List: Off / On
 // board stores the chosen level in the game's CPU level word (config bytes
 // 16-17). It is off while a test menu is selected: the Test button or
 // Service Mode, or the Test Switch DIP (the test menu's RAM test writes
-// patterns over the word).
+// patterns over the word). Build 93: and in attract mode (the game's state
+// variable 1, game_state): the demo fights set a level of their own (UMK3's
+// Rain against Shao Kahn 9), and at another one that demo freezes and the
+// game resets (Gm0rk; MAME: at level 0, every time). A game sets the level
+// at its start in another state (UMK3 0Dh, the fighter select), so its first
+// fight is still at the chosen level.
+reg [15:0] game_state;               // the game's state variable as last written (MK3, UMK3, WWF, the Hangtimes: 1 attract mode; set below)
 wire       lvl_pick = (status[116:113] != 4'd0) && (status[116:113] <= 4'd10);
-wire       lvl_on   = is_mk && lvl_pick && (cfg_lvl != 16'd0) && !test_sw && !status[118];
+wire       lvl_on   = is_mk && lvl_pick && (cfg_lvl != 16'd0) && !test_sw && !status[118] && (game_state != 16'd1);
 wire [3:0] lvl_val  = status[116:113] - 4'd1;
 
 // OSD Fixed AI Difficulty (Open Ice, WWF, NBA Hangtime, Maximum Hangtime;
@@ -888,9 +901,17 @@ wire [3:0] lvl_val  = status[116:113] - 4'd1;
 // own scale, 1 to 10 or the Hangtimes' 1 to 5): the board gives the game that
 // level where it reads its difficulty adjustment, at the call sites the MRA
 // names (config bytes 28-39). Off in a test menu, as the MK3 / UMK3 option is.
+// Build 94: off in attract mode too, on WWF and the Hangtimes (their state
+// word in the MRA, config bytes 12-13 and 40, 1 for the whole attract mode):
+// their demo matches read the difficulty as well and played differently
+// with the option on (Gm0rk: "ignore fixed ai difficulty for WWF and NBA
+// Hangtime's attract as well"). A game reads it in its matches, in other
+// states (WWF 4, the Hangtimes 3; MAME, every set). Open Ice's attract mode
+// never reads it, and its MRA has no word: the option stays as it was.
 wire [4:0] dif_pick = status[72:68];
 wire       dif_ok   = (dif_pick != 5'd0) && (is_hangtime ? dif_pick <= 5'd5 : dif_pick <= 5'd10);
-wire       dif_on   = !is_mk && dif_ok && dif_have && !test_sw && !status[118];
+wire       dif_att  = (cfg_kstate != 18'd0) && (game_state == 16'd1);   // attract mode (WWF, the Hangtimes)
+wire       dif_on   = !is_mk && dif_ok && dif_have && !test_sw && !status[118] && !dif_att;
 wire [3:0] dif_val  = dif_pick[3:0];
 
 // OSD Extras, Stage Order (MK3 / UMK3; status bit 102: Normal, Random; not on
@@ -1161,8 +1182,9 @@ always @(posedge clk_sys) begin
 	kode_clr_d  <= status[92];
 	kode_clr    <= status[92] & ~kode_clr_d;
 
-	kstate_wr  <= ram_wr && (cfg_kstate != 16'd0) && (ram_wa == {2'b00, cfg_kstate});
+	kstate_wr  <= ram_wr && (cfg_kstate != 18'd0) && (ram_wa == cfg_kstate);
 	kstate_val <= ram_wd;
+	if (kstate_wr) game_state <= kstate_val;   // (Fixed AI Difficulty is off in attract mode, state 1)
 end
 
 wunit_kodesel kodesel
@@ -1181,7 +1203,7 @@ wunit_kodes kodes
 	.sel       (kode_sel & is_mk),
 	.sel_idx   (kode_idx),
 	.clr       (kode_clr & is_mk),
-	.state_wr  (kstate_wr),
+	.state_wr  (kstate_wr & is_mk),     // (Build 94: WWF's and the Hangtimes' state is Fixed AI Difficulty's only)
 	.state_val (kstate_val),
 	.plus      (cfg_plus),
 	.frame     (osd_frame),
@@ -1249,7 +1271,7 @@ wunit_finish finish
 	.clr       (fin_clr & is_mk),
 	.table_id  (cfg_fin),
 	.umk3      (is_umk3),
-	.kstate    (cfg_kstate),
+	.kstate    (is_mk ? cfg_kstate[15:0] : 16'd0),
 	.ram_wr    (ram_wr),
 	.ram_wa    (ram_wa),
 	.ram_wd    (ram_wd),
