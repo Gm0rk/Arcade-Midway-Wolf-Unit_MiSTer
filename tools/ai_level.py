@@ -59,6 +59,14 @@
 #                                         plays the sets in MAME (tools/lua/
 #                                         ai_level.lua): PROGDIR holds the sets'
 #                                         program ROM images, SET.bin
+#    ai_level.py --state WTUNIT ROMDIR PROGDIR OUTDIR [--sets a,b] [--jobs N]
+#                                         WWF, the Hangtimes (Build 94; all 14
+#                                         sets by default): each read of the
+#                                         difficulty logged with the state word
+#                                         in MAME (tools/lua/ai_state.lua) through
+#                                         attract mode, a game and back; every
+#                                         read in attract mode must be at state
+#                                         1 and none in the game
 #
 #  What --mame checks, per set, 1-player games from power-on (the harness
 #  wins every round, or loses every one):
@@ -229,6 +237,42 @@ def site_config(prog):
     return bytes(b.ljust(MAX_SITES * SITE_BYTES, b"\0"))
 
 
+# Build 94: WWF WrestleMania and the Hangtimes read the difficulty in their
+# attract mode's demo matches too, and with Fixed AI Difficulty on those
+# played differently. Each keeps its state in one word of main RAM: 1 the
+# whole attract mode (demo matches included), 2 when a game starts and the
+# game's own values after it (WWF 3, 9, 4 in a match, 5, 7; the Hangtimes 3
+# in play, 4, 8), 1 again when it goes back to attract mode; measured in
+# MAME 0.289, every set (tools/lua/ai_state.lua). The word is set to 1 by
+# the same instructions in all 14 sets, right where the attract mode starts:
+#
+#     MOVK 1,A0 / MOVE A0,@S,0 / MOVI 81261A8Ch,A0 / MOVE A0,@...,1
+#
+# state_word() finds S; mra_gen.py puts it in the MRA's configuration bytes
+# 12-13 (the state variable's bytes on MK3 / UMK3 too, where 1 is attract
+# mode as well) and the board turns the level sites off while the last value
+# the game wrote to it is 1 (Arcade-Midway-Wolf-Unit.sv, dif_on). Open Ice's
+# attract mode never reads its difficulty: no word.
+STATE_FAMILIES = ("wwfmania", "nbahangt")   # mra_gen.py's families with the attract test
+STATE_HI_AT = 40                    # config byte of the word's bits 17-16 (bytes 12-13: its low 16 bits)
+STATE_PAT = (0x1820, 0x0580, NO, NO, 0x09E0, 0x1A8C, 0x8126, 0x0780)
+
+
+def state_word(prog):
+    """The main RAM word of the game's state (WWF, the Hangtimes; 1: attract
+    mode) in a program ROM (1 MB image), or None when the instructions that
+    set it are not found exactly once."""
+    n = len(prog) // 2
+    w = struct.unpack("<%dH" % n, prog[:n * 2])
+    found = {w[i + 2] | (w[i + 3] << 16) for i in range(n - len(STATE_PAT)) if _match(w, i, STATE_PAT)}
+    if len(found) != 1:
+        return None
+    bit = found.pop()
+    if bit < RAM_BIT or bit >= RAM_BIT + 0x80000 * 8 or (bit - RAM_BIT) % 16:
+        return None
+    return (bit - RAM_BIT) >> 4
+
+
 # ----------------------------------------------------------------------------
 # MAME (tools/lua/ai_level.lua)
 # ----------------------------------------------------------------------------
@@ -306,21 +350,107 @@ def mame(args):
     return 1 if bad else 0
 
 
+# Build 94: WWF and the Hangtimes, the difficulty reads against the state word
+# (tools/lua/ai_state.lua, log mode)
+
+LUA_STATE = os.path.join(HERE, "lua", "ai_state.lua")
+STATE_SETS = ("wwfmania", "wwfmaniab", "wwfmaniac", "wwfmaniap", "nbahangt", "nbahangtl11", "nbahangtl12",
+              "nbahangtm11", "nbahangtm12", "nbahangtm13", "nbamht", "nbamhtl10", "nbamhtm10", "nbamhtp")
+STATE_A_END = 25000
+
+
+def _free(w, run=256):
+    """Bit address of a stretch of free (FFFF) words in a program ROM image,
+    past its first 4 K words, for the log mode's stubs"""
+    n = 0
+    for i, x in enumerate(w):
+        if x == 0xFFFF:
+            n += 1
+            continue
+        if n >= run and i - n > 0x1000:
+            return ROM_BIT + 16 * (i - n + 16)
+        n = 0
+    return None
+
+
+def state_set(wtunit, romdir, progdir, outdir, sset):
+    """The report lines of a set: every read of the difficulty in attract mode
+    (before the coins, and after the game has gone back) at state 1, and
+    every one in the game at another state; the first word is OK or FAIL."""
+    import tempfile
+    prog = open(os.path.join(progdir, sset + ".bin"), "rb").read()[:0x100000]
+    w = struct.unpack("<%dH" % (len(prog) // 2), prog)
+    st, si, stub = state_word(prog), sites(prog), _free(w)
+    if st is None or not si or not si[3] or stub is None:
+        return [f"FAIL {sset}: state word {st}, sites {si}, free ROM {stub}"]
+    log = os.path.join(outdir, sset + "_state.txt")
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, OUT=tmp, MODE="log", STATE=f"{st:x}", STUB=f"{stub:x}",
+                   SITES=" ".join(f"{ROM_BIT + 16 * i:x}" for i in si[3]),
+                   BUTTON="P1 Punch" if sset.startswith("wwf") else "P1 Shoot / Block", A_END=str(STATE_A_END))
+        subprocess.run([wtunit, sset, "-rompath", romdir, "-state_directory", tmp, "-nvram_directory", tmp,
+                        "-cfg_directory", tmp, "-video", "none", "-sound", "none", "-nothrottle",
+                        "-skip_gameinfo", "-autoboot_script", LUA_STATE], env=env, capture_output=True)
+        lines = [l.split() for l in open(os.path.join(tmp, "log.txt"))]
+        with open(log, "w") as f:
+            f.writelines(" ".join(l) + "\n" for l in lines)
+    states = [(int(l[1]), int(l[2])) for l in lines if l[0] == "state"]
+    calls = [(int(l[1]), int(l[5])) for l in lines if l[0] == "call"]
+    start = next((f for f, v in states if f > STATE_A_END and v == 2), None)
+    back = next((f for f, v in states if start and f > start and v == 1), None)
+    att = [c for c in calls if c[0] < STATE_A_END or (back and c[0] > back)]
+    game = [c for c in calls if start and start <= c[0] and (back is None or c[0] <= back)]
+    errs = []
+    if any(l[0] == "reset" for l in lines):
+        errs.append("the game reset")
+    if start is None or back is None:
+        errs.append(f"no game (start {start}, back to attract mode {back})")
+    if not att or any(v != 1 for _, v in att):
+        errs.append(f"attract mode reads {att[:6]}")
+    if not game or any(v == 1 for _, v in game):
+        errs.append(f"game reads {game[:6]}")
+    head = (f"{sset:12s} state word {st:05X}  game {start}-{back}  attract mode: {len(att)} reads at "
+            f"{sorted(set(v for _, v in att))}, game: {len(game)} at {sorted(set(v for _, v in game))}")
+    return [("FAIL " if errs else "OK   ") + head] + ["     " + e for e in errs]
+
+
+def state_mame(args):
+    from concurrent.futures import ThreadPoolExecutor
+    wtunit, romdir, progdir, outdir = args[:4]
+    opt = dict(zip(args[4::2], args[5::2]))
+    sets = opt["--sets"].split(",") if "--sets" in opt else list(STATE_SETS)
+    os.makedirs(outdir, exist_ok=True)
+    bad = 0
+    with ThreadPoolExecutor(int(opt.get("--jobs", "2"))) as ex:
+        futs = [ex.submit(state_set, wtunit, romdir, progdir, outdir, s) for s in sets]
+        for fu in futs:
+            r = fu.result()
+            bad += r[0].startswith("FAIL")
+            print("\n".join(r), flush=True)
+    print("ai_level --state: %d sets, %d failed" % (len(sets), bad))
+    return 1 if bad else 0
+
+
 def main():
     a = sys.argv[1:]
     if a[:1] == ["--mame"] and len(a) >= 5:
         sys.exit(mame(a[1:]))
+    if a[:1] == ["--state"] and len(a) >= 5:
+        sys.exit(state_mame(a[1:]))
     if a[:1] == ["--sites"] and len(a) >= 2:
         rc = 0
         for p in a[1:]:
             r = sites(open(p, "rb").read()[:0x100000])
+            st = state_word(open(p, "rb").read()[:0x100000])
             print(f"{os.path.basename(p)}: " + (
                 f"adjustment {r[0]} ({r[1]} to {r[2]}), " + (", ".join(f"{ROM_BIT + 16 * i:08X}" for i in r[3]) or "no sites")
-                if r else "no difficulty adjustment found"))
+                if r else "no difficulty adjustment found")
+                + (f", state word {st:05X}" if st is not None else ", no state word"))
             rc |= r is None
         sys.exit(rc)
     if not a or a[0].startswith("-"):
-        print("usage: ai_level.py PROGRAM.BIN [...]\n       ai_level.py --sites PROGRAM.BIN [...]\n       ai_level.py --mame WTUNIT ROMDIR PROGDIR OUTDIR [--sets a,b] [--jobs N]", file=sys.stderr)
+        print("usage: ai_level.py PROGRAM.BIN [...]\n       ai_level.py --sites PROGRAM.BIN [...]\n       ai_level.py --mame WTUNIT ROMDIR PROGDIR OUTDIR [--sets a,b] [--jobs N]"
+              "\n       ai_level.py --state WTUNIT ROMDIR PROGDIR OUTDIR [--sets a,b] [--jobs N]", file=sys.stderr)
         sys.exit(2)
     rc = 0
     for p in a:
