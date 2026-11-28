@@ -492,6 +492,12 @@ first. Off leaves the game's own curve.
   the level it had. Set back to Off in a game, the level stays where it is
   and the game's own curve carries on from there.
 - It is for 1-player games; a 2-player game has no CPU opponent.
+- **Not in attract mode** (Build 93): the attract mode's demo fights set
+  levels of their own (9 for Rain against Shao Kahn, 5 for the others) and
+  keep them. Before, the chosen level replaced theirs, and at a lower one
+  the demo of Rain against Shao Kahn could freeze and reset the game (in
+  MAME at level 0, every time). A game you start still plays every fight at the chosen
+  level: the game sets the level on the fighter select screen.
 - **Motaro and Shao Kahn do not follow it** (Build 72): the game's code for
   them never reads the level, so they play the same at every setting, 0
   included, and stay hard. In MAME, with the level held at 0 and at 9, Motaro
