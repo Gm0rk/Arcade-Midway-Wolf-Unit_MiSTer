@@ -100,6 +100,11 @@ RAM_BIT = 0x01000000
 SETS = {
     "umk3": (0x6096, True), "umk3r11": (0x6096, True), "umk3r10": (0x6096, True),
     "mk3": (0x6096, False), "mk3r20": (0x6096, False), "mk3r10": (0x601E, False), "mk3p40": (0x601E, False),
+    # Build 97: HBMAME's UMK3 hacks (their HBMAME names; run with HBMAME and its rompath)
+    "umk3j": (0x6096, True), "umk3te42": (0x6096, True), "umk3wn": (0x6096, True),
+    # Build 104: Mortal Kombat Trilogy (Arcade Backport): HBMAME with tools/hbmame_trilogy.patch,
+    # its zip's folder as the rompath; PROGDIR/mk3trlgy.bin is its 2 MB program from FF000000h
+    "mk3trlgy": (0x6096, True),
 }
 
 NO = 0x10000                            # a wildcard in a pattern
@@ -318,7 +323,9 @@ def check_set(wtunit, romdir, progdir, outdir, sset):
             errs.append(f"pin {level}: the fights are at {sorted(set(f))}")
     hits = {}
     for level in (0, 9):
-        r = run(wtunit, romdir, sset, word, out(f"cpu{level}"), level, hit=1500, frames=4500)
+        # (Build 98: 6500 frames, UMK3 WaveNet's first fight starts near
+        # frame 2930, after its network screen; 4500 ended before the result)
+        r = run(wtunit, romdir, sset, word, out(f"cpu{level}"), level, hit=1500, frames=6500)
         h = [l for l in r if l[0] == "hit"]
         if not h:
             errs.append(f"CPU at {level}: no result")
