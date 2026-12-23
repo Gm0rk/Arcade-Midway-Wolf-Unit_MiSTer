@@ -17,11 +17,16 @@
 //                     L frames (like WU_PRESS in ref_trace.lua)
 //     -dsw HEX        DIP switches instead of the set's default
 //     -buslog FILE A B   log CPU writes to the palette, blitter registers,
-//                     sound latch and UMK3 palette ring in frames A-B, and
+//                     sound latch and UMK3 palette ring (its pointer words:
+//                     the .cfg's `ring`, Build 114) in frames A-B, and
 //                     the blitter's interrupt and draw-done moments
 //                     (tools/lua/bus_log.lua writes the same writes from MAME)
 //     -nopalring      UMK3 without MAME's palette-ring penalty (compare with
 //                     a MAME run under WU_NO_UMK3_HACK)
+//     -ringlog W      Build 114: -buslog logs the ring's pointer words at main
+//                     RAM word W (hex, e.g. 10869A) instead of the .cfg's `ring`
+//     -v57            Build 114: the OSD's 57 Hz frame (277 lines; the CPU and
+//                     blitter scaled to keep the game's speed)
 //     -code F         at frame F, enter the game's hidden menu code (OSD "Open
 //                     EJB Menu" / "Open Secret Midway Menu")
 //     -alt            run the patched program copy (OSD "EJB Character
@@ -91,7 +96,16 @@ static Vsim_top *top;
 static uint64_t cyc = 0;
 
 // ---------------------------------------------------------------- SDRAM ----
-static std::vector<uint16_t> sdram(16 * 1024 * 1024);      // 32 MB
+// Build 102: a 64 MB chip (512 Mbit: 4 banks, 8192 rows, 10 column bits),
+// as the 64 MB and 128 MB modules have; the controller sends byte address
+// bit 25 as column bit 9 (rtl/sdram.sv). sd_idx() is the chip's word index
+// of a byte address, for the image and the bench's own looks into it.
+static std::vector<uint16_t> sdram(32 * 1024 * 1024);      // 64 MB
+static inline uint32_t sd_idx(uint32_t byte)
+{
+	uint32_t w = byte >> 1;                                   // [24:0]: bank [23:22], row [21:9], column [8:0]; bit 24 column 9
+	return (((w >> 22) & 3) << 23) | (((w >> 9) & 0x1FFF) << 10) | (((w >> 24) & 1) << 9) | (w & 0x1FF);
+}
 static FILE *lvlf = nullptr;                               // -lvlfile: the CPU level word's writes
 static uint32_t lvl_sd = 0;                                // its SDRAM word index (main RAM is at 0x1F80000 bytes)
 static void lvl_log(uint16_t v);                           // (below, with the frame counter)
@@ -106,12 +120,12 @@ static void sdram_after_edge()
 	if (!top->SDRAM_nCS) {
 		if (cmd == 3) sd_row[ba] = a;                         // ACTIVE
 		else if (cmd == 5) {                                  // READ, burst of 4
-			uint32_t base = ((uint32_t)ba << 22) | ((uint32_t)sd_row[ba] << 9) | (a & 0x1FF);
+			uint32_t base = ((uint32_t)ba << 23) | ((uint32_t)sd_row[ba] << 10) | (a & 0x3FF);
 			for (int k = 0; k < 4; k++)
 				sd_sched[cyc + 3 + k] = sdram[(base & ~3u) | ((base + k) & 3)];
 		}
 		else if (cmd == 4) {                                  // WRITE, one word
-			uint32_t w = ((uint32_t)ba << 22) | ((uint32_t)sd_row[ba] << 9) | (a & 0x1FF);
+			uint32_t w = ((uint32_t)ba << 23) | ((uint32_t)sd_row[ba] << 10) | (a & 0x3FF);
 			uint16_t d = top->SDRAM_DQ_O;
 			uint16_t &m = sdram[w];
 			if (!top->SDRAM_DQML) m = (m & 0xFF00) | (d & 0x00FF);
@@ -182,6 +196,7 @@ static void lvl_log(uint16_t v) { fprintf(lvlf, "f%05d %04x\n", frame_no, v); ff
 static uint64_t frame_cyc = 0;           // clock of the last frame start (bus log stamps)
 static std::set<int> dump_frames;
 static std::string out_dir, set_name;
+static unsigned ring_lo = 0x106A06;      // Build 114: the palette ring's pointer words (-buslog)
 
 static void video_sample()
 {
@@ -238,7 +253,7 @@ static int pk_total = 0, pk_ok = 0, pk_over = 0, pk_bad = 0, pk_cache_bad = 0, p
 
 struct PokeWatch { uint64_t at; int frame; uint32_t wa; uint16_t mask, data, before; bool overwritten; bool done1, done2; };
 static std::vector<PokeWatch> pkw;
-static const uint32_t SD_RAM_WORD = 0x1F80000 / 2;        // main RAM's first word in the SDRAM model
+static inline uint32_t sd_ram(uint32_t wa) { return sd_idx(0x1F80000 + 2 * wa); }   // main RAM word wa in the SDRAM model
 
 static std::vector<uint16_t> load_cheat_words(const char *path)
 {
@@ -322,6 +337,8 @@ int main(int argc, char **argv)
 	int pc_from = 0, pc_to = 1 << 30;
 	int dsw_override = -1;
 	bool no_pal_ring = false;
+	bool v57 = false;              // Build 114: -v57, the 57 Hz frame
+	unsigned ring_log = 0;         // Build 114: -ringlog W, log the ring at W (main RAM word) instead of the .cfg's
 	int code_frame = -1;
 	int kode_n = -1, kode_frame = -1, kode_clear_frame = -1;
 	bool kode_plus = false;
@@ -335,6 +352,8 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "-exit")) exit_at = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-dsw")) dsw_override = strtol(argv[++i], nullptr, 16);
 		else if (!strcmp(argv[i], "-nopalring")) no_pal_ring = true;
+		else if (!strcmp(argv[i], "-v57")) v57 = true;
+		else if (!strcmp(argv[i], "-ringlog") && i + 1 < argc) ring_log = strtoul(argv[++i], nullptr, 16);
 		else if (!strcmp(argv[i], "-code")) code_frame = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-alt")) use_alt = true;
 		else if (!strcmp(argv[i], "-level")) level = atoi(argv[++i]);
@@ -395,7 +414,7 @@ int main(int argc, char **argv)
 	size_t n;
 	while ((n = fread(buf, 1, sizeof buf, f)) > 0) img.insert(img.end(), buf, buf + n);
 	fclose(f);
-	for (size_t i = 0; i + 1 < img.size(); i += 2) sdram[i / 2] = img[i] | (img[i + 1] << 8);
+	for (size_t i = 0; i + 1 < img.size(); i += 2) sdram[sd_idx(i)] = img[i] | (img[i + 1] << 8);
 
 	std::map<std::string, std::string> cfg;
 	f = fopen((base + ".cfg").c_str(), "r");
@@ -416,9 +435,17 @@ int main(int argc, char **argv)
 	top->year = atoi(cfg["year"].c_str());
 	top->io_remap = atoi(cfg["io_remap"].c_str());
 	top->pal_ring = (game == 1) && !no_pal_ring;      // UMK3 (all three sets in MAME)
+	// Build 114: the ring's pointer words (the .cfg's `ring`, a main RAM word
+	// address such as 10869A; absent: MAME's 106A06), as config bytes 1070-1072
+	unsigned ring_w = cfg.count("ring") ? strtoul(cfg["ring"].c_str(), nullptr, 16) : 0x106A06;
+	top->ring_wa = ring_w & 0x3FFFF;
+	ring_lo = ring_log ? ring_log : ring_w;
+	top->vtiming = v57;
 	unsigned alt = strtoul(cfg["alt"].c_str(), nullptr, 16);
 	if (use_alt && !alt) { fprintf(stderr, "-alt: %s has no patched program copy\n", argv[2]); return 1; }
 	top->prog_base = use_alt ? (alt >> 13) : 0;
+	top->prog_lo = strtoul(cfg["prog_lo"].c_str(), nullptr, 16) >> 13;   // Build 102 (Mortal Kombat Trilogy); absent: 0
+	top->snd_hi  = strtoul(cfg["snd_hi"].c_str(), nullptr, 16) >> 13;
 	top->code_sel = (game == 0 || game == 1) ? 1 : (game == 4) ? 2 : 0;
 	top->code_start = 0;
 	top->kode_sel = 0;
@@ -430,7 +457,7 @@ int main(int argc, char **argv)
 	top->lvl_wa = lvl_word;
 	top->lvl_val = level >= 0 ? level : 0;
 	top->lvl_on = level >= 0 && lvl_word != 0;
-	lvl_sd = 0x1F80000 / 2 + lvl_word;
+	lvl_sd = sd_ram(lvl_word);
 	if (level >= 0 && !lvl_word) { fprintf(stderr, "-level: %s has no CPU level word\n", argv[2]); return 1; }
 	{
 		// Fixed AI Difficulty on Open Ice, WWF, the Hangtimes: the MRA's four call sites, 19 bits each in dif_a
@@ -515,7 +542,7 @@ int main(int argc, char **argv)
 			bool fetch = (rpc >> 23) == 0x1FF && ((ra - (rpc >> 4)) & 0x7FFFF) < 3 && (ra >> 19) == 0x1FF;
 			if (!(rd_nofetch && fetch)) {
 				if ((ra >> 18) == 4)
-					fprintf(rdlog, "f%05d %07x pc %08x %04x ram %04x\n", frame_no, ra, rpc, (unsigned)top->dbg_rdata, sdram[SD_RAM_WORD + (ra & 0x3FFFF)]);
+					fprintf(rdlog, "f%05d %07x pc %08x %04x ram %04x\n", frame_no, ra, rpc, (unsigned)top->dbg_rdata, sdram[sd_ram(ra & 0x3FFFF)]);
 				else
 					fprintf(rdlog, "f%05d %07x pc %08x %04x\n", frame_no, ra, rpc, (unsigned)top->dbg_rdata);
 			}
@@ -526,7 +553,7 @@ int main(int argc, char **argv)
 				if (!w.done1 && (top->dbg_waddr == 0x100000u + w.wa)) w.overwritten = true;
 		if (top->dbg_pk_done) {
 			PokeWatch w = {cyc, frame_no, (uint32_t)top->dbg_pk_wa, (uint16_t)top->dbg_pk_mask, (uint16_t)top->dbg_pk_data,
-			               sdram[SD_RAM_WORD + top->dbg_pk_wa], false, false, false};
+			               sdram[sd_ram(top->dbg_pk_wa)], false, false, false};
 			pkw.push_back(w);
 			pk_total++;
 			fprintf(stderr, "frame %d: poke word %06x mask %04x data %04x (the word was %04x)\n", frame_no, 0x100000 + w.wa, w.mask, w.data, w.before);
@@ -550,7 +577,7 @@ int main(int argc, char **argv)
 				w.done2 = true;
 			}
 			if (!w.done1 && cyc >= w.at + 300) {
-				uint16_t got = sdram[SD_RAM_WORD + w.wa];
+				uint16_t got = sdram[sd_ram(w.wa)];
 				if (w.overwritten) pk_over++;
 				else if (got == want) pk_ok++;
 				else {
@@ -587,8 +614,8 @@ int main(int argc, char **argv)
 				fprintf(bl, "f%05d %8.2f %08x pal %04x %04x\n", frame_no, (cyc - frame_cyc) / 96.0, top->dbg_pc, a - 0x188000, d);
 			else if ((a >> 16) == 0x1A && ((a >> 4) & 0x7FF) == 0)     // + mirror
 				fprintf(bl, "f%05d %8.2f %08x dma %x %04x\n", frame_no, (cyc - frame_cyc) / 96.0, top->dbg_pc, a & 15, d);
-			else if (a >= 0x106A06 && a <= 0x106A09)
-				fprintf(bl, "f%05d %8.2f %08x ring %x %04x\n", frame_no, (cyc - frame_cyc) / 96.0, top->dbg_pc, a - 0x106A06, d);
+			else if (a >= ring_lo && a <= ring_lo + 3)
+				fprintf(bl, "f%05d %8.2f %08x ring %x %04x\n", frame_no, (cyc - frame_cyc) / 96.0, top->dbg_pc, a - ring_lo, d);
 			else if ((a >> 1) == (0x168000 >> 1))
 				fprintf(bl, "f%05d %8.2f %08x snd %04x\n", frame_no, (cyc - frame_cyc) / 96.0, top->dbg_pc, d);
 		}
