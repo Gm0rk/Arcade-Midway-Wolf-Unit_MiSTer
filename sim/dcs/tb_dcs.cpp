@@ -40,6 +40,9 @@
 //    -rt           with -host: write at the event's real time, not the DSP's own
 //                  (the hardware: a write finds the latch full if the DSP lags)
 //    -raw          keep the DAC buffer waits (against dcs_trace.py events -raw)
+//    -hi ADDR      Build 102: the image's sound ROMs U6-U9 start at ADDR (hex,
+//                  a byte address, 8 KB aligned: Mortal Kombat Trilogy's
+//                  0x2800000); without it the board has U2-U5 only
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 // ============================================================================
@@ -82,11 +85,12 @@ static bool poll_op(unsigned pc, unsigned op)
 int main(int argc, char **argv)
 {
 	if (argc < 4) {
-		fprintf(stderr, "usage: %s <image> <events> <out> [-n N] [-samples FILE] [-lat L] [-raw] [-host [-t S] [-rt]]\n", argv[0]);
+		fprintf(stderr, "usage: %s <image> <events> <out> [-n N] [-samples FILE] [-lat L] [-raw] [-host [-t S] [-rt]] [-hi ADDR]\n", argv[0]);
 		return 1;
 	}
 	long limit = -1;
 	int lat = 12;
+	unsigned rom_hi = 0;
 	FILE *fs = nullptr;
 	bool host = false, raw = false, rt = false;
 	double tlimit = -1;
@@ -97,6 +101,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-host")) host = true;
 		else if (!strcmp(argv[i], "-rt")) rt = true;
 		else if (!strcmp(argv[i], "-raw")) raw = true;
+		else if (!strcmp(argv[i], "-hi") && i + 1 < argc) rom_hi = strtoul(argv[++i], nullptr, 16) >> 13;
 		else if (!strcmp(argv[i], "-t") && i + 1 < argc) tlimit = atof(argv[++i]);
 	}
 
@@ -107,7 +112,7 @@ int main(int argc, char **argv)
 	fseek(f, 0, SEEK_SET);
 	if (fread(image.data(), 1, image.size(), f) != image.size()) { perror(argv[1]); return 1; }
 	fclose(f);
-	image.resize(32 << 20, 0xff);
+	image.resize(64 << 20, 0xff);      // Build 102: a 64 MB module (was 32 MB, which cut off U6-U9 of a larger image)
 
 	std::vector<Event> ev;
 	f = fopen(argv[2], "r");
@@ -136,6 +141,7 @@ int main(int argc, char **argv)
 	Verilated::commandArgs(argc, argv);
 	top = new Vdcs_audio;
 	auto *r = top->rootp;
+	top->rom_hi = rom_hi;
 
 	top->reset = 1;
 	top->dcs_reset = 0;
