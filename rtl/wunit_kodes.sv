@@ -26,6 +26,13 @@
 //  EDB0h, also set by the EJB menu's SMOKE item). Both games use the same
 //  screen state and buttons.
 //
+//  Build 98, the HBMAME hacks (MRA config byte 15): UMK3 Tournament Edition
+//  2.0.042 moved six VS kodes to other numbers (the same entries of its
+//  table, the same effects): with `te` the player enters its numbers (and the
+//  OSD shows its lines, menu mask bit 5). Juggernauts, Tournament Edition and
+//  WaveNet never show the Ultimate Kombat Kode screen at game over: with
+//  `noukk` those kodes are refused (message 17) instead of waiting for it.
+//
 //  Both screens set the game's state variable (in main RAM, its address
 //  from the MRA: config bytes 12-13) and run for a few seconds: the VS
 //  screen state 9, about 230 frames, the Ultimate Kombat Kode screen state
@@ -60,13 +67,16 @@ module wunit_kodes
 	input       [6:0] sel_idx,       // which, as numbered in kode() below
 	input             clr,           // one clock: Clear Kombat Kode was picked in the OSD
 	input             plus,          // UMK3 Plus: its own Ultimate Kombat Kodes (47-49) and VS kodes (51-66)
+	input             te,            // Build 98: UMK3 Tournament Edition's numbers for six VS kodes (5, 7, 8, 42, 43, 45)
+	input             noukk,         // Build 98: the game shows no Ultimate Kombat Kode screen: 47-49 are refused (message 17)
 	input             state_wr,      // one clock: the game wrote its state variable
 	input      [15:0] state_val,
 	input             frame,         // one clock at the start of each running frame
 	output reg [15:0] press0,        // IN0 bits held (active high)
 	output reg [15:0] press1,        // IN1 bits held (active high)
 	output reg        info_req,      // one clock: show OSD info message `info`
-	output reg  [7:0] info,          // 1 waiting for a VS screen, 2 for game over, 3 entered, 15 cleared, 16 none to clear
+	output reg  [7:0] info,          // 1 waiting for a VS screen, 2 for game over, 3 entered, 15 cleared, 16 none to clear,
+	                                 // 17 no Ultimate Kombat Kode screen in this game
 	output            busy           // a kode is waiting or being entered
 );
 
@@ -85,7 +95,7 @@ endfunction
 // own VS kodes, one trigger each on the OSD's Plus VS Kodes page (status bits in
 // rtl/wunit_kodesel.sv), numbered in the order of the ROM's table from index 48, then
 // 444-444
-function automatic [40:0] kode(input [6:0] n, input is_plus);
+function automatic [40:0] kode(input [6:0] n, input is_plus, input is_te);
 	case (n)
 		// fighting (11-16 UMK3 only)
 		7'd0:  kode = vs(24'h100100);       // THROWING DISABLED
@@ -93,10 +103,10 @@ function automatic [40:0] kode(input [6:0] n, input is_plus);
 		7'd2:  kode = vs(24'h987123);       // NO POWERBARS
 		7'd3:  kode = vs(24'h466466);       // UNLIMITED RUN
 		7'd4:  kode = vs(24'h688422);       // DARK KOMBAT
-		7'd5:  kode = vs(24'h460460);       // RANDPER KOMBAT
+		7'd5:  kode = is_te ? vs(24'h411411) : vs(24'h460460);   // RANDPER KOMBAT
 		7'd6:  kode = vs(24'h985125);       // PSYCHO KOMBAT
-		7'd7:  kode = vs(24'h033000);       // PLAYER 1 HALF POWER
-		7'd8:  kode = vs(24'h000033);       // PLAYER 2 HALF POWER
+		7'd7:  kode = is_te ? vs(24'h303000) : vs(24'h033000);   // PLAYER 1 HALF POWER
+		7'd8:  kode = is_te ? vs(24'h000303) : vs(24'h000033);   // PLAYER 2 HALF POWER
 		7'd9:  kode = vs(24'h707000);       // PLAYER 1 QUARTER POWER
 		7'd10: kode = vs(24'h000707);       // PLAYER 2 QUARTER POWER
 		7'd11: kode = vs(24'h044440);       // UNIKORIV REFERRI: SANS POWER
@@ -133,10 +143,10 @@ function automatic [40:0] kode(input [6:0] n, input is_plus);
 		7'd39: kode = vs(24'h282282);       // NO FEAR = EB BUTTON, SKYDIVE, MAX COUNTDOWN
 		7'd40: kode = vs(24'h123926);       // THERE IS NO KNOWLEDGE THAT IS NOT POWER
 		7'd41: kode = vs(24'h999999);       // REVISION 1.x
-		7'd42: kode = vs(24'h550550);       // SEE THE MORTAL KOMBAT LIVE TOUR !!
-		7'd43: kode = vs(24'h717313);       // RAIN CAN BE FOUND IN THE GRAVEYARD
+		7'd42: kode = is_te ? vs(24'h101000) : vs(24'h550550);   // SEE THE MORTAL KOMBAT LIVE TOUR !!
+		7'd43: kode = is_te ? vs(24'h000101) : vs(24'h717313);   // RAIN CAN BE FOUND IN THE GRAVEYARD
 		7'd44: kode = vs(24'h448844);       // DON'T JUMP AT ME - MXV
-		7'd45: kode = vs(24'h122221);       // SKUNKY !! - E.F.
+		7'd45: kode = is_te ? vs(24'h100001) : vs(24'h122221);   // SKUNKY !! - E.F.
 		7'd46: kode = vs(24'h004400);       // WHATCHA GUN DO ? - E.B.
 		// Ultimate Kombat Kodes (47-49 UMK3 and UMK3 Plus, 50 MK3: status bit 73);
 		// Plus has three of its own in the same three slots (the ROM tables at
@@ -214,7 +224,7 @@ reg   [2:0] left;              // frames left in this phase
 reg  [15:0] gstate;            // the game's state variable as last written
 reg   [9:0] since;             // running frames since that write (saturates)
 
-wire [40:0] sel_kode  = kode(sel_idx, plus);
+wire [40:0] sel_kode  = kode(sel_idx, plus, te);
 wire [31:0] next_mask = round_mask(k, rnd + 4'd1);
 wire        window    = (gstate == (k[40] ? ST_UKK : ST_VS)) && (since >= FIRST) &&
                         (since <= (k[40] ? UKK_LAST : VS_LAST));
@@ -247,6 +257,13 @@ always @(posedge clk) begin
 			press0   <= 16'h0000;
 			press1   <= 16'h0000;
 			info     <= (armed | run) ? 8'd15 : 8'd16;
+			info_req <= 1'b1;
+		end
+		else if (sel && !run && sel_kode[40] && noukk) begin
+			// Build 98: an Ultimate Kombat Kode in a game that never shows
+			// their screen (the HBMAME hacks Juggernauts, Tournament Edition
+			// and WaveNet): nothing is set, one still waiting stays
+			info     <= 8'd17;
 			info_req <= 1'b1;
 		end
 		else if (sel && !run && sel_kode != 41'd0) begin
