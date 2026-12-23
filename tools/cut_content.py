@@ -5,8 +5,8 @@
 #
 #  The MRA of a set with patches loads a second copy of the program ROM after
 #  the graphics, with these patches applied to it (MRA <patch> elements); the
-#  OSD option runs that copy instead of the original (see "Hidden menus and
-#  cut content" in Arcade-Midway-Wolf-Unit.sv). The patches are found in the
+#  core runs that copy instead of the original (an OSD option until Build
+#  111; see "Hidden menus and cut content" in Arcade-Midway-Wolf-Unit.sv). The patches are found in the
 #  ROM itself by pattern, so every revision gets the same result, and each
 #  search must match exactly once or the set gets no patches.
 #
@@ -49,6 +49,30 @@
 #    Nothing else changes: the same commands go to the sound board, the
 #    blood sounds take the other channels.
 #
+#  Build 98, the HBMAME hacks: UMK3 Tournament Edition 2.0.042 already gives
+#  the two voices priority 71h and UMK3 WaveNet 50h (neither is cut off in
+#  HBMAME): no voice patch, and Tournament Edition's copy has the Character
+#  Endings only. WaveNet's attract mode cannot take the EJB menu's code
+#  (ejb_code()): no Character Endings, no copy.
+#
+#  Build 108, Mortal Kombat Trilogy (Arcade Backport, RC1, Hack): the voice
+#  patch only (trilogy_patches(); Gm0rk: "lets add the scorpion human smoke
+#  get over her here fix for mk trilogy"; the EJB menu stays out on that set,
+#  as Build 104 left it). The hack keeps UMK3's sound code and channel table,
+#  and the two calls, priority 41h, are in its program's top MB (the one the
+#  copy replaces; tools/trilogy.py builds the copy). Its table of the
+#  fighters' sound lists (top MB 6F066h, a long word per character number)
+#  points Scorpion, Reptile, Ermac, Classic Sub-Zero, Human Smoke, Rain and
+#  Chameleon (18-22, 26, 27) at that list; Noob Saibot's entry (23) points
+#  at an identical copy of it in the lower MB, left as it is (with
+#  Scorpion's spear input he plays other sounds and reads nothing of it).
+#  In the hack in HBMAME (tools/lua/fight_sound.lua) the hit takes the
+#  voice's channel 11 frames in for Scorpion and 7 for Human Smoke; with the
+#  patch the channel keeps priority 71h and counts the voice's frames down
+#  with nothing taking it (81 and 82 of its 111 frames played when the runs
+#  end, the blood long over). Build 117: RC2 has the same calls, sound code
+#  and table shape at other addresses; the same runs give the same result.
+#
 #  Usage (check a program image, 1 MB, 16-bit little endian):
 #    cut_content.py umk3 PROGRAM.BIN
 #
@@ -84,6 +108,24 @@ def _one(lst, what):
     return lst[0]
 
 
+def ejb_code(rom):
+    """True when the attract mode's check for the EJB menu's button code
+    (Build 98) reads a table of 29 player numbers, 0 or 1: MOVI code,A10 /
+    MOVI x,A11 / MOVE A1,A1 / SLL ... / MOVI 13h,A0 (MK3 and UMK3, every
+    revision). UMK3 WaveNet (HBMAME umk3wn) points that MOVI at other data:
+    the code cannot be entered and the menu does not open (MRA config byte
+    15 bit 7; tools/mra_gen.py). False also when the check is not found."""
+    wd = struct.unpack("<%dH" % (len(rom) // 2), rom[:len(rom) // 2 * 2])
+    chk = [i for i in range(len(wd) - 9)
+           if wd[i] == 0x09EA and wd[i + 3] == 0x09EB and wd[i + 6] == 0x5621
+           and wd[i + 7] == 0x03E1 and wd[i + 8] == 0x09C0]
+    if len(chk) != 1:
+        return False
+    i = chk[0]
+    code = ((wd[i + 1] | (wd[i + 2] << 16)) - ROM_BIT) // 8
+    return 0 <= code < len(rom) - 29 and all(x in (0, 1) for x in rom[code:code + 29])
+
+
 def umk3_endings(rom):
     """Word patches {offset: value} restoring CHARACTER ENDINGS in UMK3's
     EJB menu. Raises NoMatch when the ROM does not look as expected."""
@@ -109,6 +151,11 @@ def umk3_endings(rom):
     end = e + 4
     ini_e = _one([x for x in entries if D(x) == _bit(ini)], "ENTER INITIALS entry")
     movi = _one([r for r in ptr_refs(tab) if W(r - 2) == 0x09E8], "MOVI table,A8")
+
+    # the menu's button code (Build 98): without it the menu cannot be
+    # opened, and there is nothing to add the item to
+    if not ejb_code(rom):
+        raise NoMatch("EJB code: its table is not there, the menu cannot be opened")
 
     # the cut item: its string, and its handler right after it (MOVI submenu,A8)
     s = _one(_find_all(rom, b"CHARACTER ENDINGS\0"), "CHARACTER ENDINGS")
@@ -163,26 +210,57 @@ def umk3_endings(rom):
     return {o: w for o, w in p.items() if W(o) != w}
 
 
+BLOOD = 0x50                    # the priority of the hit's blood sounds
+
+
 def umk3_scorpion_voice(rom):
     """Word patches {offset: value} for Scorpion's two spear voices (see the
-    header). Raises NoMatch when the ROM does not look as expected."""
-    W = lambda o: struct.unpack_from("<H", rom, o)[0]
-    # the calls {priority 41h << 8 | frames, DCS command}: "Get over here!"
+    header): {} when the program already gives them a priority the blood
+    cannot take (Build 98: the HBMAME hacks Tournament Edition 2.0.042, 71h,
+    as this patch does, and WaveNet, 50h; a sound takes a channel only from
+    a lower priority, and in HBMAME both voices play out). Raises NoMatch
+    when the ROM does not look as expected."""
+    # the calls {priority << 8 | frames, DCS command}: "Get over here!"
     # (5Fh frames, command 528Fh) and "Come here!" (6Fh, 5294h) one after the
     # other, the first pointed at by the game's move tables
-    a = _one(_find_all(rom, struct.pack("<HH", 0x415F, 0x528F)), "voice call 415F")
-    b = _one(_find_all(rom, struct.pack("<HH", 0x416F, 0x5294)), "voice call 416F")
-    if b != a + 4:
-        raise NoMatch("voice calls not together")
+    hits = [o for o in _find_all(rom, struct.pack("<H", 0x528F))
+            if o % 2 == 0 and o >= 2 and rom[o - 2] == 0x5F
+            and struct.unpack_from("<HH", rom, o + 2) == ((rom[o - 1] << 8) | 0x6F, 0x5294)]
+    a = _one(hits, "voice calls") - 2
+    b = a + 4
     if not _find_all(rom, struct.pack("<I", _bit(a))):
         raise NoMatch("voice calls: no table points at them")
+    if rom[a + 1] >= BLOOD:
+        return {}
     return {a: 0x715F, b: 0x716F}
+
+
+def umk3_voice_priority(rom):
+    """The spear voices' priority in this program (None: not found)."""
+    try:
+        hits = [o for o in _find_all(rom, struct.pack("<H", 0x528F))
+                if o % 2 == 0 and o >= 2 and rom[o - 2] == 0x5F
+                and struct.unpack_from("<HH", rom, o + 2) == ((rom[o - 1] << 8) | 0x6F, 0x5294)]
+        return rom[_one(hits, "voice calls") - 1]
+    except NoMatch:
+        return None
 
 
 def umk3_patches(rom):
     """All of UMK3's patches (EJB Character Endings, Scorpion's voice)."""
     p = umk3_endings(rom)
     p.update(umk3_scorpion_voice(rom))
+    return p
+
+
+def trilogy_patches(rom):
+    """Mortal Kombat Trilogy (Build 108): the voice patch only, for its
+    program's top MB (no EJB menu on that set). Raises NoMatch as
+    umk3_scorpion_voice() does, and when the program already gives the
+    voices a priority the blood cannot take (the set would need no copy)."""
+    p = umk3_scorpion_voice(rom)
+    if not p:
+        raise NoMatch("voice calls: already above the blood")
     return p
 
 
