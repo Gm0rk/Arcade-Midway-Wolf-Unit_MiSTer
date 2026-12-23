@@ -5,7 +5,8 @@
 //  With the OSD's "Move List" or "Secret Code List" on, this draws one page over
 //  the game: a grid of 56 x 30 characters (7 x 8 dots each, the MiSTer
 //  OSD's font), centred in the 400 x 254 picture, over the game's logo,
-//  dimmed (MK3, UMK3, Open Ice, NBA Hangtime, NBA Maximum Hangtime), or the
+//  dimmed (MK3, UMK3, Open Ice, NBA Hangtime, NBA Maximum Hangtime, Mortal
+//  Kombat Trilogy's title screen), or the
 //  game's picture dimmed to a quarter. tools/move_list.py writes the pages (a fighter's
 //  moves, a list of secret codes) as four ROM images. A row is a list of
 //  segments, runs of text in one colour at a column:
@@ -18,10 +19,12 @@
 //    font  768 x 8: {code - 32, glyph row} -> the row's dots, bit x column x
 //
 //  tools/movelist_logo.py writes the logos: 200 x 127 dots of 16 colours
-//  each (a dot covers 2 x 2 of the picture), logo 1 to 5 in turn:
+//  each (a dot covers 2 x 2 of the picture), logo 1 to 6 in turn:
 //
-//    logo  127000 x 4: the colour of each dot, row by row
-//    pal   80 x 24: the colours (RGB, already dimmed), 16 a logo
+//    logo  152400 x 4: the colour of each dot, row by row
+//    pal   96 x 24: the colours (RGB, already dimmed), 16 a logo
+//
+//  (Build 110: logo 6, Mortal Kombat Trilogy; the logo address is 18 bits.)
 //
 //  The board's video changes with each ce_pix; the counters here follow it
 //  so that they always name the dot on the outputs now. While a character
@@ -52,7 +55,8 @@ module wunit_movelist #(
 	input            enable,         // the window is shown
 	input      [6:0] page,           // the page (a fighter's moves, a list of codes)
 	input      [2:0] logo,           // behind it: 0 the dimmed game, else a logo: 1 MK3,
-	                                 // 2 UMK3, 3 Open Ice, 4 NBA Hangtime, 5 Maximum Hangtime
+	                                 // 2 UMK3, 3 Open Ice, 4 NBA Hangtime, 5 Maximum Hangtime,
+	                                 // 6 Mortal Kombat Trilogy
 
 	input      [7:0] r_in,
 	input      [7:0] g_in,
@@ -79,8 +83,8 @@ reg [11:0] row_rom  [0:4095];
 reg [28:0] seg_rom  [0:4095];
 reg  [6:0] text_rom [0:16383];
 reg  [7:0] font_rom [0:767];
-reg  [3:0] logo_rom [0:5 * LW * LH - 1];
-reg [23:0] pal_rom  [0:79];
+reg  [3:0] logo_rom [0:6 * LW * LH - 1];
+reg [23:0] pal_rom  [0:95];
 
 initial begin
 	$readmemh(ROW_HEX, row_rom);
@@ -244,22 +248,23 @@ end
 
 // (registered: the logo only changes with the OSD, a line's first dot only
 // in the blanking, so the ROM address is one add from the dot counter)
-reg  [16:0] logo_base;            // the logo's first dot
-reg  [16:0] line_base;            // this line's first dot
+reg  [17:0] logo_base;            // the logo's first dot
+reg  [17:0] line_base;            // this line's first dot
 reg   [2:0] logo_n;               // the logo's palette
 always @(posedge clk) begin
 	case (logo)
-		3'd2:    logo_base <= 17'(1 * LW * LH);
-		3'd3:    logo_base <= 17'(2 * LW * LH);
-		3'd4:    logo_base <= 17'(3 * LW * LH);
-		3'd5:    logo_base <= 17'(4 * LW * LH);
-		default: logo_base <= 17'd0;
+		3'd2:    logo_base <= 18'(1 * LW * LH);
+		3'd3:    logo_base <= 18'(2 * LW * LH);
+		3'd4:    logo_base <= 18'(3 * LW * LH);
+		3'd5:    logo_base <= 18'(4 * LW * LH);
+		3'd6:    logo_base <= 18'(5 * LW * LH);
+		default: logo_base <= 18'd0;
 	endcase
 	logo_n    <= logo - 3'd1;
-	line_base <= logo_base + {2'b00, lrow};
+	line_base <= logo_base + {3'b000, lrow};
 end
 
-wire [16:0] logo_a = line_base + {9'd0, x[8:1]};
+wire [17:0] logo_a = line_base + {10'd0, x[8:1]};
 reg   [3:0] logo_q, logo_d;
 reg  [23:0] pal_q;
 
