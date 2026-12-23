@@ -625,8 +625,25 @@ OPT_ORDER = {
 }
 OPT_BITS = "O[72:68]"           # the character option
 FIRST_BIT = 57                  # status bits of the slots, 57-63: triggers rP-rV
-GROUP = "0789A"                 # menu mask bits: character / 5 (one-hot) ...
-INDEX = "BCDEF"                 # ... and character % 5; set = hide
+GROUP = "-789A"                 # menu mask bits: the character's group (one-hot; Build 105: group 0
+                                # has no bit of its own: it is the one with 7-A all set, h7h8h9hA) ...
+INDEX = "BCD-E"                 # ... and its index in the group (Build 113: index 3 has no bit of its
+                                # own either, it is the one with B-E all set, hBhChDhE); set = hide
+GROUP0 = [("h", "7"), ("h", "8"), ("h", "9"), ("h", "A")]
+INDEX3 = [("h", "B"), ("h", "C"), ("h", "D"), ("h", "E")]
+# Build 113: each character's (group, index), by game number. Until Build
+# 112 a character was its number / 5 and number mod 5, on bits 7-A and B-F;
+# the places below were searched (swaps, each kept when osd_lines() got
+# shorter) with index 3 implicit too, which frees bit F (the top level's:
+# the hacks without cheats or an Ultimate Kombat Kode screen) and makes the
+# page's lines 289 bytes shorter (3,481 bytes; were 3,770).
+# rtl/wunit_finish.sv has the same table (check_core() compares them).
+PLACE = [(3, 2), (0, 3), (1, 3), (1, 2), (0, 1), (0, 0), (2, 1), (0, 4), (1, 0), (0, 2), (2, 0), (1, 1), (2, 2), (2, 3), (1, 4), (3, 0), (3, 3), (3, 4), (3, 1), (4, 4), (4, 0), (4, 1), (4, 2), (4, 3), (2, 4)]
+FREE_BIT = "F"                  # Build 113: not the page's (the top level: UMK3 Juggernauts,
+                                # Tournament Edition, WaveNet: no Cheats, no Ultimate Kombat Kodes)
+NOEXT_BIT = "0"                 # Build 105: set on a set the core has none of these extras for
+                                # (Mortal Kombat Trilogy): its Extras lines hide (H0; Build 110:
+                                # not the Move List, which that set has)
 OLD_TABLE = "3"                 # set unless the MK3 1.x table (MK3 / UMK3 only)
 PLUS_BIT = "4"                  # set on UMK3 Plus (the top level's cfg_plus)
 MOVE_LIST_BITS = "O[117]"       # the Move List window: Off, On
@@ -1125,15 +1142,20 @@ def vh(programs, directs):
 
 
 # Build 69: the Extras page (P8) holds the link to the Auto Finishing Moves
-# page and the Move List option, among the Extras of every game
-LINK_LINE = '"H2P8P9,Auto Finishing Moves;",'
+# page and the Move List option, among the Extras of every game. Build 113:
+# mask bit 0 is set on Mortal Kombat Trilogy (no finishing moves) and on UMK3
+# WaveNet (no EJB menu code: its Open EJB Menu lines carry H0 too), bit F
+# (FREE_BIT) on the hacks without cheats or Ultimate Kombat Kode screen,
+# WaveNet among them: a second link line shows on WaveNet (bits 0 and F set)
+LINK_LINES = ['"H0H2P8P9,Auto Finishing Moves;",', '"H2h0hFP8P9,Auto Finishing Moves;",']
 
 
 def move_list_lines():
     """the Extras page's Move List option (CONF_STR strings): Off or On. With
     the window up the controllers' left and right step through the fighters
     (rtl/wunit_mlnav.sv) in the OSD's order (tools/move_list.py lays out
-    the pages in it)"""
+    the pages in it). Build 110: shown on Mortal Kombat Trilogy too (no
+    H0): the set has a list of its own (tools/move_list_trilogy.txt)"""
     return ['"H2P8%s,Move List,Off,On;",' % MOVE_LIST_BITS]
 
 
@@ -1143,7 +1165,12 @@ def visible_set(masks):
     that group / has that index) or h (the opposite)"""
     out = set()
     for c in range(25):
-        bits = {GROUP[c // 5]: 0, INDEX[c % 5]: 0}          # cleared for the picked one
+        g, i = PLACE[c]
+        bits = {}
+        if INDEX[i] != "-":
+            bits[INDEX[i]] = 0                              # cleared for the picked one (index 3: B-E all set)
+        if g:
+            bits[GROUP[g]] = 0                              # (group 0: 7-A all set)
         ok = True
         for kind, b in masks:
             v = bits.get(b, 1)
@@ -1160,8 +1187,8 @@ def mask_options():
     side = lambda bits: [[]] + [[("H", b)] for b in bits] + [[("h", b)] for b in bits] + \
         [[("h", a), ("h", b)] for k, a in enumerate(bits) for b in bits[k + 1:]]
     opts = []
-    for g in side(GROUP):
-        for x in side(INDEX):
+    for g in side(GROUP[1:]) + [GROUP0]:
+        for x in side(INDEX.replace("-", "")) + [INDEX3]:
             opts.append((g + x, visible_set(g + x)))
     return sorted(opts, key=lambda o: len(o[0]))
 
@@ -1230,7 +1257,8 @@ def char_lines(tm, chars, body):
     # 23), the first 15 with table 2 (MK3 1.x)
     relevant = set(range(15)) if tm == "H" + OLD_TABLE else set(range(len(CHARS)))
     if len(chars) == 1:
-        masks = [[("H", GROUP[chars[0] // 5]), ("H", INDEX[chars[0] % 5])]]
+        g, i = PLACE[chars[0]]
+        masks = [(GROUP0 if g == 0 else [("H", GROUP[g])]) + (INDEX3 if INDEX[i] == "-" else [("H", INDEX[i])])]
     else:
         masks = cover(chars, relevant)
     return [f'"{"".join(k + b for k, b in m)}{tm}P9{body};",' for m in masks]
@@ -1268,8 +1296,13 @@ def mask_bits(c, table):
     """the OSD's menu mask for character c and the table (1: UMK3 / MK3 2.x,
     2: MK3 1.x, 3: UMK3 Plus): bit set means set (a line with H hides, with h shows)"""
     bits = {b: 1 for b in "0123456789ABCDEF"}
-    bits[GROUP[c // 5]] = 0
-    bits[INDEX[c % 5]] = 0
+    g, i = PLACE[c]
+    if g:
+        bits[GROUP[g]] = 0
+    bits[NOEXT_BIT] = 0
+    bits[FREE_BIT] = 0
+    if INDEX[i] != "-":
+        bits[INDEX[i]] = 0
     bits[OLD_TABLE] = 0 if table == 2 else 1
     bits[PLUS_BIT] = 1 if table == 3 else 0
     return bits
@@ -1452,8 +1485,16 @@ def config(family, rom_bytes):
 # Plus hack sets it (mra_gen.py), with or without sites. FLAG_NOCHEAT (bit 4,
 # Build 69) says the set's MRA has no <cheats> (UMK3 Plus, WWF proto 2.01):
 # the OSD leaves the Cheats item out of the Extras page (the framework would
-# show it greyed); mra_gen.py sets it from the cheat tables
+# show it greyed); mra_gen.py sets it from the cheat tables. Build 98, the
+# HBMAME hacks (mra_gen.py): FLAG_TE (bit 5) says the set's VS kode table is
+# UMK3 Tournament Edition 2.0.042's (kombat_kodes.te_kodes: six kodes at its
+# own numbers; the core enters those and shows their lines), FLAG_NOUKK (bit
+# 6) that the game never shows the Ultimate Kombat Kode screen (Juggernauts,
+# Tournament Edition, WaveNet: seen in HBMAME; the core refuses those kodes),
+# FLAG_NOEJB (bit 7) that the program has no EJB menu code
+# (cut_content.ejb_code; UMK3 WaveNet: Open EJB Menu says so)
 FLAG_SITES, FLAG_ONLY, FLAG_GATE, FLAG_PLUS, FLAG_NOCHEAT = 1, 2, 4, 8, 16
+FLAG_TE, FLAG_NOUKK, FLAG_NOEJB = 32, 64, 128
 def direct_bytes(sites, only, gate=True):
     """config bytes 15 on: the flags, 16 zero bytes (so the table starts on
     config byte 32), then 256 sites by character * 8 + slot, each two 16-bit
@@ -1549,6 +1590,56 @@ def cond_windows(img, start):
         if run:
             out.add((run.get("A5"), run.get("A6")))
     return sorted(out, key=lambda x: (x[0] or 0, x[1] or 0))
+
+
+def cond_code(img, start):
+    """the code of a move's condition routine as the disassembly reads it:
+    the instructions reachable from START by jumps and conditional jumps
+    (calls not followed), in the order found, with jump targets inside it as
+    their place in that order and other program addresses as ADDR, so that
+    the same routine elsewhere in a program reads the same (Build 113)"""
+    import tms34010_dis as dis
+    seen, todo, order = set(), [start], []
+    while todo:
+        pc = todo.pop(0)
+        while pc not in seen and img.inside(pc):
+            seen.add(pc)
+            t, n, info = dis.dis(img, pc)
+            order.append((pc, t, info))
+            tg = info.get("target")
+            if info.get("kind") in ("jump", "cond") and tg is not None and img.inside(tg) and tg not in seen:
+                todo.append(tg)
+            if info.get("kind") in ("jump", "ret"):
+                break
+            pc += 16 * n
+    at = {pc: i for i, (pc, _, _) in enumerate(order)}
+    out = []
+    for pc, t, info in order:
+        tg = info.get("target")
+        if tg is not None and tg in at:
+            t = t.replace(f"{tg:08X}", f"@{at[tg]}").replace(f"{tg:X}", f"@{at[tg]}")
+        out.append(re.sub(r"\bFF[0-9A-F]{6}h?\b", "ADDR", t))
+    return out
+
+
+def same_conditions(base_rom, rom, family="umk3"):
+    """Build 113: [] if every move the core has a direct site for in ROM has,
+    in ROM, the condition routine BASE_ROM has for it, instruction for
+    instruction (cond_code()); else the moves that differ. The windows
+    (EXACT, MEASURED) come from the stock sets' conditions, so a hack's hold
+    when its conditions are the stock set's: Juggernauts, Tournament Edition
+    2.0.042 and WaveNet against UMK3 rev 1.2 (150 of 150 each; WaveNet's are
+    at other addresses), mra_gen.py then sets their distance gate"""
+    import tms34010_dis as dis
+    rb, eb, bb = choose(base_rom, family)
+    r, e, by = choose(rom, family)
+    ib, img = dis.Image(base_rom[:0x100000]), dis.Image(rom[:0x100000])
+    core = core_directs()[1]
+    sites = sorted(k for k, (p, w) in rom_directs(rom, family).items() if core.get(k) == p)
+    if not sites:
+        return ["no direct sites"]
+    return [f"{CHARS[k[0]]} {SLOTS[k[1]]}" for k in sites
+            if k not in bb or k not in by or cond_code(ib, eb[bb[k]]["cond"]) != cond_code(img, e[by[k]]["cond"])]
 
 
 def check_edges(roms, chars=None):
@@ -1759,7 +1850,7 @@ def write_top(programs):
             raise NoMatch(f"the top level's lines for {pat} are not one block")
         lines[idx[0]:idx[-1] + 1] = ["\t" + l for l in new]
     block(r'^\s*"[^"\n]*,Move List,[^"\n]*",\s*$', move_list_lines())
-    block(r'^\s*"[^"\n]*,Auto Finishing Moves;",\s*$', [LINK_LINE])
+    block(r'^\s*"[^"\n]*,Auto Finishing Moves;",\s*$', LINK_LINES)
     block(r'^\s*"(?:[HhDd][0-9A-V])*P9[^"\n]*",\s*$', osd_lines(programs))
     new = eol.join(lines)
     if new != text:
@@ -1775,8 +1866,8 @@ def check_core():
     top = open(TOP, encoding="utf-8").read()
     have = re.findall(r'^\s*"((?:[HhDd][0-9A-V])*P9[^"\n]*)",\s*$', top, re.M)
     link_have = re.findall(r'^\s*"([^"\n]*,Auto Finishing Moves;)",\s*$', top, re.M)
-    if link_have != [LINK_LINE[1:-2]]:
-        err_link = f"Auto Finishing Moves link lines {link_have!r}, expected {[LINK_LINE[1:-2]]!r}"
+    if link_have != [l[1:-2] for l in LINK_LINES]:
+        err_link = f"Auto Finishing Moves link lines {link_have!r}, expected {[l[1:-2] for l in LINK_LINES]!r}"
     else:
         err_link = None
     err = []
@@ -1804,6 +1895,11 @@ def check_core():
         m = re.search(r"localparam\s+\[8:0\]\s+" + lp_name + r"\s*=\s*9'd(\d+);", src)
         if not m or int(m.group(1)) != lp_want:
             err.append(f"rtl/wunit_finish.sv: {lp_name} is {m and m.group(1)}, expected {lp_want}")
+    # Build 113: the characters' places on the menu mask
+    rtl_place = {int(c): (int(g), int(i)) for c, g, i in
+                 re.findall(r"5'd(\d+)\s*:\s*place = \{3'd(\d), 3'd(\d)\};", src)}
+    if rtl_place != dict(enumerate(PLACE)):
+        err.append("rtl/wunit_finish.sv: the place table is not PLACE")
     if re.search(r"localparam\s+\[8:0\]\s+MARGIN\b", src):
         err.append("rtl/wunit_finish.sv: MARGIN is back (Build 84: the windows are exact)")
     for t in (1, 2, 3):
@@ -1836,6 +1932,8 @@ SETS = {
     "umk3": ("umk3", 0x6096, 1), "umk3r11": ("umk3", 0x6096, 1), "umk3r10": ("umk3", 0x6096, 1),
     "mk3": ("mk3", 0x6096, 1), "mk3r20": ("mk3", 0x6096, 1), "mk3r10": ("mk3", 0x601E, 2), "mk3p40": ("mk3", 0x601E, 2),
     "umk3plus20220307": ("umk3", 0x6096, 1),       # HBMAME's UMK3 Plus Beta II
+    # Build 97: HBMAME's Juggernauts v1.0, Tournament Edition 2.0.042, WaveNet
+    "umk3j": ("umk3", 0x6096, 1), "umk3te42": ("umk3", 0x6096, 1), "umk3wn": ("umk3", 0x6096, 1),
 }
 DISTS = list(range(30, 320, 10))
 MERCY_DISTS = list(range(100, 320, 20))
@@ -2207,6 +2305,11 @@ def main():
         err = check_edges(roms)
         print(f"exact windows: {sum(len(progs) for t, progs in core_programs().items() if t in (1, 2)) + len(PLUS_EXTRAS)} moves, " + ("OK" if not err else "; ".join(err)))
         sys.exit(1 if err else 0)
+    if len(a) == 3 and a[0] == "--check-hack":
+        # Build 113: a hack's move conditions against UMK3 rev 1.2's (program images)
+        bad = same_conditions(open(a[1], "rb").read(), open(a[2], "rb").read())
+        print("the conditions match" if not bad else "differ: " + ", ".join(bad))
+        sys.exit(1 if bad else 0)
     if len(a) == 3 and a[0] == "--check-plus":
         err, n, c = check_plus(open(a[1], "rb").read(), open(a[2], "rb").read())
         print(f"Plus: {n} moves, {c} with a nearer Close window, {len(PLUS_EXTRAS)} of its own, " + ("OK" if not err else "; ".join(err)))
