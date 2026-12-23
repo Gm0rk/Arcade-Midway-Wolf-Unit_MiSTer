@@ -17,7 +17,10 @@
 #                      the word it becomes, hex; 0 0: none; tools/attract_sound.py)
 #                      and the Fixed AI Difficulty's call sites (level_site0 to
 #                      level_site3: the word's index in the program ROM, hex;
-#                      0: none; tools/ai_level.py sites())
+#                      0: none; tools/ai_level.py sites()) and (Build 114, UMK3
+#                      family) the palette ring's pointer words (ring, a main
+#                      RAM word, hex: where the board charges MAME's penalty;
+#                      tools/pal_ring.py, MRA config bytes 1070-1072)
 #
 #  Usage: wunit_roms.py --mame MAME_SRC --roms ROMDIR [--hbmame DIR] --out DIR set [set...]
 #  (--hbmame: the folder with the HBMAME hacks' zips, for umk3p)
@@ -31,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mra_gen  # noqa: E402
+import pal_ring  # noqa: E402
 
 YEARS = {"mk3": 1994, "umk3": 1994, "wwfmania": 1995, "openice": 1995, "nbahangt": 1996, "rmpgwt": 1997}
 
@@ -84,6 +88,8 @@ def main():
                 f.write(f"attract_a{i} {a:x}\nattract_w{i} {w:x}\n")
             for i in range(mra_gen.ai_level.MAX_SITES):
                 f.write(f"level_site{i} {sit[3 * i] | sit[3 * i + 1] << 8 | sit[3 * i + 2] << 16:x}\n")
+            if family == "umk3":
+                f.write(f"ring {pal_ring.word(bytes(img[mra_gen.PROG_BASE:mra_gen.PROG_BASE + mra_gen.PROG_SIZE])) | 0x100000:x}\n")
             f.write(f"md5 {md5}\n")
         print(f"{name}: {len(img):#x} bytes, md5 {md5}")
 
