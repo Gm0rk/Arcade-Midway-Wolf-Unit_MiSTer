@@ -65,8 +65,13 @@ module midway_wunit
 	input             io_remap,      // WWF: a write to I/O word 0 picks the I/O order
 	input             pal_ring,      // UMK3: 100 machine cycles per write to the palette
 	                                 // ring pointers (MAME umk3_palette_hack_w)
-	input      [24:13] prog_base,    // SDRAM byte address of the program ROM (8 KB units):
+	input      [17:0] ring_wa,       // Build 114: main RAM word of the first of the four
+	                                 // pointer words (06A06h: MAME's, UMK3; WaveNet 0869Ah)
+	input      [25:13] prog_base,    // SDRAM byte address of the program ROM (8 KB units):
 	                                 // 0, or the MRA's patched copy (see "Program ROM cache")
+	input      [25:13] prog_lo,      // Build 102: a 2 MB program (Mortal Kombat Trilogy): SDRAM
+	                                 // byte address of its lower MB, the CPU's FF000000-FF7FFFFF
+	                                 // (8 KB units; 0: a 1 MB program, nothing there)
 	input             pt_en,         // direct finishers: program ROM word pt_wa reads as 0
 	input      [18:0] pt_wa,         // (a move table entry's frame limit; see wunit_finish.sv)
 	input             vtiming,       // MiSTer option: 0 native frame (54.7 Hz), 1 277 lines
@@ -88,14 +93,14 @@ module midway_wunit
 	output reg        snd_reset,     // sound CPU held in reset (I/O control bit 4)
 
 	// SDRAM: program ROM / main RAM / graphics read-back (CPU) and blitter source
-	output reg [24:1] cpu_sd_addr,
+	output reg [25:1] cpu_sd_addr,
 	output reg        cpu_sd_req,
 	input             cpu_sd_ack,
 	input      [63:0] cpu_sd_data,
 	output reg        cpu_sd_we,
 	output reg [15:0] cpu_sd_din,
 
-	output     [24:3] dma_sd_addr,
+	output     [25:3] dma_sd_addr,
 	output            dma_sd_req,
 	input             dma_sd_ack,
 	input      [63:0] dma_sd_data,
@@ -184,6 +189,7 @@ module midway_wunit
 // the program ROM's is prog_base (0 unless the patched copy is chosen)
 localparam [24:0] GFX_BASE = 25'h050_2000;
 localparam [24:0] RAM_BASE = 25'h1F8_0000;     // main RAM, the top 512 KB
+wire              prog2    = (prog_lo != 13'd0);   // a 2 MB program (Build 102)
 
 //----------------------------------------------------------------------------
 // Clock enables
@@ -235,14 +241,22 @@ reg         ce_cyc;
 reg  [16:0] cyc_step, cyc_thr;
 
 // UMK3 palette ring (MAME umk3_palette_hack_w): the game queues palette
-// changes in a 17-entry ring that the display interrupt empties. The real
+// changes in a ring that the display interrupt empties (MAME's note says 17
+// entries; it holds 32 of 64 bits, and the 32nd queued wraps it to empty). The real
 // chip's instruction cache makes the CPU slow enough that the ring rarely
 // wraps; MAME's 34010 timing (which this core charges) assumes a full cache,
 // so the ring wraps often and palettes are lost (wrong colours). MAME charges
 // 100 machine cycles for every write to the ring's pointers (words
 // 0x0106A06-0x0106A09, bit address 0x0106A060-0x0106A09F); here the next 100
 // machine-cycle ticks are withheld from the CPU, which delays it exactly as
-// 100 more cycles of debt would.
+// 100 more cycles of debt would. Build 114: the four words start at ring_wa
+// (main RAM word, from the MRA): MAME's 06A06h on UMK3, 0869Ah on the WaveNet
+// hack, whose program keeps the ring at 10861A0h with its pointers at
+// 10869A0h / 10869C0h (HBMAME runs it with no penalty at all). On the select
+// screen WaveNet queues 29 changes in one frame and 3 more about 1 ms after
+// the display interrupt has emptied the ring (HBMAME): a CPU 5 % faster there
+// puts all 32 before it, the ring wraps to empty and every change is lost
+// (wrong colours on the whole screen, Gm0rk's report).
 localparam [9:0] RING_PENALTY = 10'd100;
 reg         pen_add;             // one clock: a ring pointer write was taken
 reg   [9:0] pen_left;            // ticks still to withhold
@@ -422,7 +436,17 @@ wire [27:0] wa = b_addr;
 
 wire sel_vram  = (wa[27:18] == 10'd0);
 wire sel_ram   = (wa[27:18] == 10'h004);
-wire sel_ring  = (wa[27:0] >= 28'h0106A06) && (wa[27:0] <= 28'h0106A09);   // UMK3 ring pointers
+// UMK3 ring pointers: four words from ring_wa (Build 114; equality compares
+// against the precomputed words, ring_wa only changes with the MRA)
+reg  [17:0] ring_w0, ring_w1, ring_w2, ring_w3;
+always @(posedge clk) begin
+	ring_w0 <= ring_wa;
+	ring_w1 <= ring_wa + 18'd1;
+	ring_w2 <= ring_wa + 18'd2;
+	ring_w3 <= ring_wa + 18'd3;
+end
+wire sel_ring  = (wa[27:18] == 10'h004) &&
+                 ((wa[17:0] == ring_w0) || (wa[17:0] == ring_w1) || (wa[17:0] == ring_w2) || (wa[17:0] == ring_w3));
 wire sel_cmos  = (wa[27:15] == 13'h0028) && (wa[14:13] != 2'b11);
 wire sel_cmosen= (wa[27:15] == 13'h0029);
 wire sel_sec   = (wa[27:1]  == 27'h00B_0000);              // words 0x160000-0x160001
@@ -432,7 +456,7 @@ wire sel_pal   = (wa[27:15] == 13'h0031);
 wire sel_dma   = (wa[27:16] == 12'h01A) && (wa[14:4] == 11'd0);
 wire sel_ctrl  = (wa[27:1]  == 27'h00D_8000);              // words 0x1B0000-0x1B0001
 wire sel_gfx   = (wa[27:21] != 7'd0) && (wa[27:20] <= 8'h06) && (wa[27:23] == 5'd0);
-wire sel_rom   = (wa[27:19] == 9'h1FF);
+wire sel_rom   = (wa[27:19] == 9'h1FF) || (prog2 && wa[27:19] == 9'h1FE);
 
 //----------------------------------------------------------------------------
 // Program ROM cache: 2048 lines of 8 bytes, direct mapped (as on the Y Unit)
@@ -442,22 +466,27 @@ wire sel_rom   = (wa[27:19] == 9'h1FF);
 // after the graphics (cut content the OSD can turn on, UMK3), and the top
 // level points prog_base at it. It only changes during reset, and the cache
 // is cleared after every reset, so no line from the other copy survives.
+//
+// Build 102: a 2 MB program (Mortal Kombat Trilogy, Arcade Backport) runs
+// from FF000000. Its top MB (FF800000-FFFFFFFF, where every Wolf Unit
+// program is and where its vectors are) comes from prog_base as above, its
+// lower MB (FF000000-FF7FFFFF) from prog_lo; the tag carries the half.
 //----------------------------------------------------------------------------
 
 reg  [63:0] rc_data [0:2047];
-reg   [6:0] rc_tag  [0:2047];      // {valid, tag}
+reg   [7:0] rc_tag  [0:2047];      // {valid, tag}
 reg  [63:0] rc_q;
-reg   [6:0] rct_q;
+reg   [7:0] rct_q;
 reg         rc_we;
 reg  [10:0] rc_wa;
 reg  [63:0] rc_wd;
-reg   [6:0] rc_wt;
+reg   [7:0] rc_wt;
 
-wire [16:0] rom_line = wa[18:2];       // 8-byte line within the 1 MB ROM
+wire [17:0] rom_line = wa[19:2];       // 8-byte line within the 2 MB from FF000000 (bit 17 set: the top MB)
 
 // Direct finishers: the one program ROM word the finishing move player asks
 // for reads as 0 whatever the ROM holds (the cache keeps the real word)
-wire        pt_hit   = pt_en && wa[18:0] == pt_wa;
+wire        pt_hit   = pt_en && wa[19] && wa[18:0] == pt_wa;
 
 always @(posedge clk) begin
 	if (rc_we) begin
@@ -674,11 +703,15 @@ assign cmos_write = cmos_we;
 // as 0 (the region's fill).
 //----------------------------------------------------------------------------
 
-function automatic [25:0] gfx_map(input [24:0] g, input [63:0] slots);
+// Build 102: a packed index of 8-15 puts the slot in the second 32 MB of
+// the SDRAM (64 MB modules and up), at 32 MB + (index - 8) * 4 MB: Mortal
+// Kombat Trilogy fills all eight slots, which do not fit under main RAM.
+function automatic [26:0] gfx_map(input [24:0] g, input [63:0] slots);
 	reg [7:0] p;
 	begin
 		p = slots[{g[24:22], 3'b000} +: 8];
-		gfx_map = {p[7], GFX_BASE + {p[2:0], g[21:0]}};     // {empty, SDRAM byte}
+		gfx_map = {p[7], p[3] ? {1'b1, p[2:0], g[21:0]}
+		                      : {1'b0, GFX_BASE + {p[2:0], g[21:0]}}};   // {empty, SDRAM byte}
 	end
 endfunction
 
@@ -770,7 +803,7 @@ wire [63:0] blt_q;
 wire  [7:0] blt_be;
 wire        blt_req, blt_ack;
 wire [24:3] dma_gfx_line;
-wire [25:0] dma_map = gfx_map({dma_gfx_line, 3'd0}, gfx_slots);   // {empty, SDRAM byte}
+wire [26:0] dma_map = gfx_map({dma_gfx_line, 3'd0}, gfx_slots);   // {empty, SDRAM byte}
 wire        dma_gfx_req_i;
 reg         dma_gfx_ack_i;
 reg  [63:0] dma_gfx_data_i;
@@ -810,7 +843,7 @@ wunit_dma dma
 // Blitter source lines through the slot map. A line in an empty slot is
 // answered here with zeros and never reaches SDRAM.
 reg         dsd_req;
-reg  [24:3] dsd_addr;
+reg  [25:3] dsd_addr;
 reg         dg_busy;
 reg         dg_empty;
 assign dma_sd_req  = dsd_req;
@@ -826,9 +859,9 @@ always @(posedge clk) begin
 	else if (!dg_busy) begin
 		if (dma_gfx_req_i != dma_gfx_ack_i) begin
 			dg_busy  <= 1'b1;
-			dg_empty <= dma_map[25];
-			if (!dma_map[25]) begin
-				dsd_addr <= dma_map[24:3];
+			dg_empty <= dma_map[26];
+			if (!dma_map[26]) begin
+				dsd_addr <= dma_map[25:3];
 				dsd_req  <= ~dsd_req;
 			end
 		end
@@ -1009,7 +1042,7 @@ always @(posedge clk) begin
 	vram_rd   <= videobank ? {vcpu_rdata[23:16], vcpu_rdata[7:0]} : {vcpu_rdata[31:24], vcpu_rdata[15:8]};
 end
 reg  [24:0] gfx_b;               // region byte of a read-back
-reg  [25:0] gfx_sd;              // {empty, SDRAM byte} of it
+reg  [26:0] gfx_sd;              // {empty, SDRAM byte} of it
 
 // The CPU holds a request until it sees mem_ack in a cpu_ce cycle, so the ack
 // is held until then; while it is up, and for the one clock after it is
@@ -1061,7 +1094,7 @@ always @(posedge clk) begin
 		if (c_clr) begin
 			rc_we   <= 1'b1;
 			rc_wa   <= c_clr_a;
-			rc_wt   <= 7'd0;
+			rc_wt   <= 8'd0;
 			mc_twe  <= 1'b1;
 			mc_wa   <= c_clr_a;
 			mc_wt   <= 6'd0;
@@ -1202,13 +1235,13 @@ always @(posedge clk) begin
 			end
 
 			S_ROM: begin
-				if (rct_q == {1'b1, rom_line[16:11]}) begin
+				if (rct_q == {1'b1, rom_line[17:11]}) begin
 					mem_ack   <= 1'b1;
 					mem_rdata <= cheated(pt_hit ? 16'h0000 : rc_q[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 					bstate    <= S_IDLE;
 				end
 				else if (sd_idle) begin
-					cpu_sd_addr <= {prog_base, 12'd0} + {5'd0, rom_line, 2'b00};
+					cpu_sd_addr <= {rom_line[17] ? prog_base : prog_lo, 12'd0} + {6'd0, rom_line[16:0], 2'b00};
 					cpu_sd_we   <= 1'b0;
 					cpu_sd_req  <= ~cpu_sd_req;
 					bstate      <= S_ROMFILL;
@@ -1219,7 +1252,7 @@ always @(posedge clk) begin
 				rc_we     <= 1'b1;
 				rc_wa     <= rom_line[10:0];
 				rc_wd     <= cpu_sd_data;
-				rc_wt     <= {1'b1, rom_line[16:11]};
+				rc_wt     <= {1'b1, rom_line[17:11]};
 				mem_ack   <= 1'b1;
 				mem_rdata <= cheated(pt_hit ? 16'h0000 : cpu_sd_data[{wa[1:0], 4'b0000} +: 16], ch_mask, ch_data);
 				bstate    <= S_IDLE;
@@ -1290,13 +1323,13 @@ always @(posedge clk) begin
 			end
 
 			S_GFXSD: begin
-				if (gfx_sd[25]) begin
+				if (gfx_sd[26]) begin
 					mem_ack   <= 1'b1;               // empty slot: the region's 0
 					mem_rdata <= 16'h0000;
 					bstate    <= S_IDLE;
 				end
 				else if (sd_idle) begin
-					cpu_sd_addr <= {gfx_sd[24:3], 2'b00};
+					cpu_sd_addr <= {gfx_sd[25:3], 2'b00};
 					cpu_sd_we   <= 1'b0;
 					cpu_sd_req  <= ~cpu_sd_req;
 					bstate      <= S_GFXRD;
