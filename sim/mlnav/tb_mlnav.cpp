@@ -12,7 +12,8 @@
 //    a held direction repeats after 5 ticks and then every 2 (steps counted
 //    over a long hold); the Secret Code List's lists (Build 70): two pages
 //    (Hangtimes) and five (Open Ice), the ends wrapping, a list that changes
-//    length starting over.
+//    length starting over; Mortal Kombat Trilogy's 35 (Build 110: 6-bit
+//    index), the ends wrapping, the last page reached by rights.
 //  Then 2 million clocks of random presses against a second model of the
 //  same rules, written here, the fighter compared on every clock.
 //
@@ -137,6 +138,16 @@ int main(int argc, char **argv)
 	check("window down on a Secret Code List: nothing moves", t->idx, 0);
 	t->active = 1; clk(2);
 
+	// Build 110: Mortal Kombat Trilogy, 35 pages (a 6-bit index)
+	t->count = 35; clk(2);
+	check("35: start", t->idx, 0);
+	press(-1); check("35: left wraps to the last", t->idx, 34);
+	press(+1); check("35: right wraps to the first", t->idx, 0);
+	for (int i = 0; i < 34; i++) press(+1);
+	check("35: 34 rights", t->idx, 34);
+	t->count = 23; clk(2);
+	check("35 to 23 starts over", t->idx, 0);
+
 	// 2 million clocks of random presses against a model
 	srand(51);
 	int idx = t->idx, last = 0, wait = 0;
@@ -154,7 +165,7 @@ int main(int argc, char **argv)
 		if (rand() % 61 == 0) L = rand() & 1;
 		if (rand() % 67 == 0) R = rand() & 1;
 		if (rand() % 997 == 0) act = rand() % 5 != 0;
-		if (rand() % 5003 == 0) { static const int lens[] = {23, 15, 25, 5, 2}; cnt = lens[rand() % 5]; }
+		if (rand() % 5003 == 0) { static const int lens[] = {23, 15, 25, 5, 2, 35}; cnt = lens[rand() % 6]; }
 		t->left = L; t->right = R; t->active = act; t->count = cnt;
 		// the model's clock edge (the values the DUT sees at this edge)
 		int dir = (R && !L) ? 1 : (L && !R) ? 2 : 0;
