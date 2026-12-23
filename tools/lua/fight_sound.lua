@@ -171,10 +171,13 @@ local function main()
 	push(150, fields[1].HP)
 	for _, f in ipairs({ 400, 430, 460, 490 }) do push(f, coin[0x0001]) end
 	push(550, coin[0x0004])
-	push(700, coin[0x0020])
-	push(760, coin[0x0020])
-	upto(850) set(1, "HP", true) set(2, "HP", true)
-	upto(855) release_all()
+	-- player 2 comes in once the fighter select (state 4) is up (Build 98:
+	-- UMK3 WaveNet shows its network screen for some 800 frames first)
+	while rd(kst) ~= 4 do wait(1) end
+	local f0 = frame
+	push(f0 + 30, coin[0x0020])
+	upto(f0 + 150) set(1, "HP", true) set(2, "HP", true)
+	upto(f0 + 155) release_all()
 	while rd(kst) ~= 2 do wait(1) end
 	wait(tonumber(env("FS_LEAD") or "120"))
 	local d = tonumber(env("FS_DIST") or "120")
