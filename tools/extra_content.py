@@ -54,12 +54,12 @@ FOOT = ("The core-wide extras every game gets, and the other games' extras:\n"
 # OSD items the pages name; each must be in the core's CONF_STR
 OSD_NAMES = [
     "Open EJB Menu (Attract Mode)", "Hidden Alternate Test Menu",
-    "Spear Voice Fix", "Midway Menu", "Secret Code List", "Extras", "System Options",
+    "Midway Menu", "Secret Code List", "Extras", "System Options",
     "Move List", "Auto Finishing Moves", "Sound Options", "Kombat Kodes", "Fight and Messages",
     "Ultimate Kombat Kodes", "Plus VS Kodes", "Clear Kombat Kode", "Cheats",
     "Video Timing", "CRT Adjust", "CRT V-Size", "Dip Switches", "Service Menu",
     "Pause when OSD is Open", "Reset and close OSD", "Service Credit", "Tilt",
-]   # (Stage Order: out of the OSD from Build 90)
+]   # (Stage Order: out of the OSD from Build 90; Spear Voice Fix from Build 112)
 
 
 def sections(text):
