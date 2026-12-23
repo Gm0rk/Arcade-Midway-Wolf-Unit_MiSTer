@@ -179,9 +179,11 @@ module wunit_finish
 	                                 // 10 the winner is too close, 11 too far,
 	                                 // 12 the move is set, 13 cleared, 14 the Mercy
 	                                 // waits for round 3 (the loser has won no round)
-	output reg [15:0] menu,          // OSD menu mask bits (set: hide): 0, 7-15 the
-	                                 // character (0 7 8 9 A: its number / 5, B-F: % 5),
-	                                 // 3 clear for the MK3 1.x table
+	output reg [15:0] menu,          // OSD menu mask bits (set: hide): 0, 7-14 the
+	                                 // character (0 7 8 9 A: its group, B-E: its index; Build 113: PLACE),
+	                                 // 3 clear for the MK3 1.x table (Build 105: the top
+	                                 // level does not use bit 0, its lines for number / 5
+	                                 // = 0 carry h7h8h9hA; its bit 0 is the no-extras flag)
 	output      [4:0] char_id,       // the picked character, the game's number
 	output            busy           // a move is being looked up or played
 );
@@ -311,15 +313,46 @@ reg  [15:0] step;                   // [12:10] unused
 `include "wunit_finish_moves.vh"
 
 // the picked character, and the OSD lines to show for it: the menu mask
-// bit of its number / 5 (0 7 8 9 A) and of its number % 5 (B-F) clear
+// bits of its group (7-A; group 0 has none: 7-A all set) and of its index
+// in the group (B, C, D, E for 0, 1, 2, 4; index 3 has none: B-E all set)
+// clear. Build 113: the places are tools/finishing_moves.py's PLACE (were
+// number / 5 and number mod 5 on bits 7-A and B-F; the tool's check_core()
+// compares this table with PLACE); bit F is the top level's now.
 wire  [4:0] sel_char = opt_char(umk3, opt);
 assign      char_id  = sel_char;
-/* verilator lint_off UNUSEDSIGNAL */
-wire  [4:0] grp5 = sel_char / 5'd5;  // 0-4
-wire  [4:0] ind5 = sel_char % 5'd5;
-/* verilator lint_on UNUSEDSIGNAL */
-wire  [2:0] grp = grp5[2:0];
-wire  [2:0] ind = ind5[2:0];
+reg   [5:0] place;                  // {group, index}
+always @(*) begin
+	case (sel_char)
+		5'd0 : place = {3'd3, 3'd2};   // Kano
+		5'd1 : place = {3'd0, 3'd3};   // Sonya
+		5'd2 : place = {3'd1, 3'd3};   // Jax
+		5'd3 : place = {3'd1, 3'd2};   // Nightwolf
+		5'd4 : place = {3'd0, 3'd1};   // Sub-Zero
+		5'd5 : place = {3'd0, 3'd0};   // Stryker
+		5'd6 : place = {3'd2, 3'd1};   // Sindel
+		5'd7 : place = {3'd0, 3'd4};   // Sektor
+		5'd8 : place = {3'd1, 3'd0};   // Cyrax
+		5'd9 : place = {3'd0, 3'd2};   // Kung Lao
+		5'd10: place = {3'd2, 3'd0};   // Kabal
+		5'd11: place = {3'd1, 3'd1};   // Sheeva
+		5'd12: place = {3'd2, 3'd2};   // Shang Tsung
+		5'd13: place = {3'd2, 3'd3};   // Liu Kang
+		5'd14: place = {3'd1, 3'd4};   // Smoke
+		5'd15: place = {3'd3, 3'd0};   // Kitana
+		5'd16: place = {3'd3, 3'd3};   // Jade
+		5'd17: place = {3'd3, 3'd4};   // Mileena
+		5'd18: place = {3'd3, 3'd1};   // Scorpion
+		5'd19: place = {3'd4, 3'd4};   // Reptile
+		5'd20: place = {3'd4, 3'd0};   // Ermac
+		5'd21: place = {3'd4, 3'd1};   // Classic Sub-Zero
+		5'd22: place = {3'd4, 3'd2};   // Human Smoke
+		5'd23: place = {3'd4, 3'd3};   // (no fighter)
+		5'd24: place = {3'd2, 3'd4};   // (no fighter)
+		default: place = {3'd0, 3'd3};
+	endcase
+end
+wire  [2:0] grp = place[5:3];
+wire  [2:0] ind = place[2:0];
 
 always @(posedge clk) begin
 	menu        <= 16'hFFFF;
@@ -328,7 +361,9 @@ always @(posedge clk) begin
 	menu[3]     <= table_id != 2'd2;
 	menu[0]     <= grp != 3'd0;
 	menu[10:7]  <= ~(4'b0001 << (grp - 3'd1)) | {4{grp == 3'd0}};
-	menu[15:11] <= ~(5'b00001 << ind);
+	menu[14:11] <= ~(ind == 3'd0 ? 4'b0001 : ind == 3'd1 ? 4'b0010 : ind == 3'd2 ? 4'b0100 :
+	                 ind == 3'd4 ? 4'b1000 : 4'b0000);
+	menu[15]    <= 1'b1;
 end
 
 //////////////////////////////////////////////////////////////////
@@ -339,10 +374,20 @@ localparam   [8:0] PLUS_HI = 9'd68;              // Plus's Close far edge (tools
 // the game's own window, both edges inclusive (Build 84: exact, no margin);
 // UMK3 Plus's Close moves end at PLUS_HI, not 80
 wire         [8:0] win_lo = win_q[17:9];         // 0: no lower limit
-wire         [8:0] win_hi = (fd_plus && plus_close_q) ? PLUS_HI : win_q[8:0];   // 511: no upper limit
+// Build 106: the Plus flag through a register of its own here (it comes from
+// the top level's MRA configuration, far from this logic: Build 105's next
+// worst paths, 0.107 ns, ran from it to fp_wa); it only changes with the MRA
+reg                fd_plus_q;
+always @(posedge clk) fd_plus_q <= fd_plus;
+wire         [8:0] win_hi = (fd_plus_q && plus_close_q) ? PLUS_HI : win_q[8:0];   // 511: no upper limit
 wire signed [16:0] dx     = $signed({x1[15], x1}) - $signed({x2[15], x2});
 wire        [16:0] ndx    = 17'd0 - dx;
-wire        [16:0] gap    = dx[16] ? ndx : dx;
+// Build 106: the distance is a register (X positions, subtract, negate, the
+// window compare and the player's step were one clock: Build 105's Test
+// compile missed timing by 0.055 ns on it, x1 / x2 to fp_wa). It follows the
+// X positions a clock later, which the game moves once a frame
+reg         [16:0] gap;
+always @(posedge clk) gap <= dx[16] ? ndx : dx;
 wire               too_near = gap < {8'd0, win_lo};
 wire               too_far  = win_hi != 9'd511 && gap > {8'd0, win_hi};
 
