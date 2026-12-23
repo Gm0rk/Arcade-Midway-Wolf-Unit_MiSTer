@@ -10,7 +10,8 @@
 #  own, so its parent set (nbamht) gets a top-level MRA too.
 #  In the Test copy of the core (project Arcade-Midway-Wolf-Unit_test) the MRAs
 #  are written in Test form, with the Test core's names (tools/test_mras.py).
-#  HBMAME hacks (HACKS below: UMK3 Plus; UMK3 TAG is parked) are not in MAME's driver;
+#  HBMAME hacks (HACKS below: UMK3 Plus, Juggernauts, Tournament Edition 2.0.042,
+#  WaveNet; UMK3 TAG is parked) are not in MAME's driver;
 #  their MRAs go under _alternatives too and read their zips from
 #  games/hbmame.
 #
@@ -26,8 +27,9 @@
 #              padded with zeros.
 #    (end)     sets with cut-content patches (tools/cut_content.py, UMK3):
 #              the program ROM again, right after the graphics, with the
-#              patches applied by MRA <patch> elements; the OSD option runs
-#              it instead of the first copy
+#              patches applied by MRA <patch> elements; the OSD option ran
+#              it instead of the first copy (Build 112: the core always
+#              runs it)
 #  ROM index 1 carries the core's game configuration: the game id, then for
 #  each of the 8 graphics slots its packed index (FF: empty), FF, then where
 #  the patched program copy starts (8 KB units, 2 bytes little endian; 0:
@@ -42,7 +44,9 @@
 #  Ultimate Kombat Kodes are its own three and there is no Cheats item; bit 4:
 #  the set has no <cheats> (Plus, WWF proto 2.01), so the OSD leaves the Cheats
 #  item out of its Extras page; on the games that are not MK3 / UMK3 the byte
-#  carries only that bit), the main RAM word
+#  carries only that bit; Build 98, UMK3: bit 5 the VS kode table is
+#  Tournament Edition 2.0.042's, bit 6 the game never shows the Ultimate
+#  Kombat Kode screen, bit 7 its program has no EJB menu code), the main RAM word
 #  of the CPU opponent's level (2 bytes little endian, bytes 16-17; 0: none;
 #  tools/ai_level.py, OSD Fixed AI Difficulty), then (MK3, UMK3, Open Ice) bytes 18-27:
 #  two units of 5 bytes for the attract sound's lowering (the index in the
@@ -58,7 +62,11 @@
 #  each low byte first, then 2 zeros; tools/finish_ready.py: the finishing
 #  move player waits for the fighters to be ready), 1064 bytes in all
 #  (1056 for a program without the loops; 28 with a level word and the
-#  attract units and no sites). Open Ice, WWF
+#  attract units and no sites); (UMK3; Build 114) then bytes 1064-1069 0 and
+#  1070-1073 when the program keeps its palette ring's pointers outside
+#  MAME's penalty range (WaveNet): the main RAM word of the first pointer word
+#  (3 bytes low first, then a 0; tools/pal_ring.py), where the core charges
+#  MAME's palette-ring penalty, 1074 bytes in all. Open Ice, WWF
 #  WrestleMania, NBA Hangtime and Maximum Hangtime have no finisher sites, so
 #  their bytes 28-39 are the Fixed AI Difficulty's: four sites of 3 bytes, the
 #  index in the program ROM of the first word of a CALLA of the game's
@@ -111,6 +119,7 @@ import stage_random  # noqa: E402
 import finish_ready  # noqa: E402
 import cut_content  # noqa: E402
 import finishing_moves  # noqa: E402
+import pal_ring  # noqa: E402
 import hangtime_secrets  # noqa: E402
 import kombat_kodes  # noqa: E402
 import test_mras  # noqa: E402   (the copy's MRA form: Test's or Production's)
@@ -390,9 +399,10 @@ HBMAME_DIR = "/hbmame/"
 
 
 class Hack:
-    def __init__(self, name, parent, title, zipname, swaps, extra_video=(), plus=False):
+    def __init__(self, name, parent, title, zipname, swaps, extra_video=(), plus=False, noukk=False):
         self.name, self.parent, self.title, self.zipname = name, parent, title, zipname
         self.plus = plus                  # UMK3 Plus: its Move List pages, Kombat Kodes, no Cheats item (config byte 15 bit 3)
+        self.noukk = noukk                # Build 98: the game never shows the Ultimate Kombat Kode screen (byte 15 bit 6)
         self.swaps = swaps                # {parent file's crc: (name, crc)}
         self.extra_video = extra_video    # [(name, crc, region offset)] 512 KB chips
 
@@ -417,6 +427,36 @@ HACKS = [
           ("umk3plus20190921/umk3plus.u116", "f6df5c98", 0x1000001),
           ("umk3plus20190921/umk3plus.u115", "e003a51b", 0x1000002),
           ("umk3plus20190921/umk3plus.u114", "b8504598", 0x1000003)], plus=True),
+    # Build 97 (Gm0rk: "add .MRAs for umk3j, umk3te42, and umk3wn"), from
+    # HBMAME 289.6's ROM_STARTs (src/hbmame/drivers/midwunit.cpp; the
+    # merged umk3.zip of 289.4 and 289.6 are the same file for file):
+    # Juggernauts Hack v1.0 (2010): other program ROMs and other graphics in
+    # U121..U118, the fourth 4 MB group
+    Hack("umk3j", "umk3", "Ultimate Mortal Kombat 3 (Juggernauts v1.0, hack)", "umk3.zip",
+         {"712b4db6": ("umk3j/umk3j-u54.bin", "7bd7de7b"),
+          "6d301faf": ("umk3j/umk3j-u63.bin", "03ba8907"),
+          "cc4b95db": ("umk3j/umk3j.u121", "d17b30f3"),
+          "1c8144cd": ("umk3j/umk3j.u120", "c80dbff9"),
+          "5f10c543": ("umk3j/umk3j.u119", "518f8083"),
+          "de0c4488": ("umk3j/umk3j.u118", "bbc57990")}, noukk=True),
+    # Tournament Edition 2.0.042 (2018): its own program ROMs and the
+    # Juggernauts graphics in U121..U118 (in the zip only in umk3j's folder)
+    Hack("umk3te42", "umk3", "Ultimate Mortal Kombat 3 (Tournament Edition 2.0.042, hack)", "umk3.zip",
+         {"712b4db6": ("umk3te42/umk312te42.u54", "d0df2866"),
+          "6d301faf": ("umk3te42/umk312te42.u63", "42314fb4"),
+          "cc4b95db": ("umk3j/umk3j.u121", "d17b30f3"),
+          "1c8144cd": ("umk3j/umk3j.u120", "c80dbff9"),
+          "5f10c543": ("umk3j/umk3j.u119", "518f8083"),
+          "de0c4488": ("umk3j/umk3j.u118", "bbc57990")}, noukk=True),
+    # WaveNet (Neotendo, 2025; HBMAME's "include noob patch" program ROMs,
+    # not its older pair): the program ROMs only
+    Hack("umk3wn", "umk3", "Ultimate Mortal Kombat 3 (WaveNet, hack)", "umk3.zip",
+         {"712b4db6": ("umk3wn/umk3wn.u54", "965fb405"),
+          "6d301faf": ("umk3wn/umk3wn.u63", "653bcac4")}, noukk=True),
+    # Build 98: the three never showed the Ultimate Kombat Kode screen at game
+    # over in HBMAME 289.6 (a one-player game lost, the continue run out, a
+    # new CMOS: the game went back to attract mode; WaveNet's hidden fighters
+    # are unlocked from power-on): noukk, the core refuses those kodes
 ]
 
 
@@ -553,7 +593,10 @@ def place(img, off, data, group, skip):
 # The ROM is a list of entries, each either
 #   ("file", name, crc, map)          a whole file (map: interleave lane map)
 #   ("fill", value, count)            <part repeat=count>value</part>
-#   ("interleave", width, [files])    files inside <interleave output=width>
+#   ("interleave", width, [files])    files inside <interleave output=width>;
+#                                     each (load, lane) or, Build 102, (load,
+#                                     lane, offset, length): that part of the
+#                                     file only (<part offset= length=>)
 #   ("patch", offset, bytes)          <patch offset=..>: bytes written over the
 #                                     image (Main_MiSTer applies them after
 #                                     the data and leaves them out of the md5)
@@ -661,7 +704,7 @@ def add_cut_content(entries, slotmap, family, files):
     base = GFX_BASE + sum(1 for x in slotmap if x != 0xFF) * GFX_SLOT
     assert base % 0x2000 == 0 and len(img) == base
     prog = [e for e in entries if e[0] == "interleave" and e[1] == 16][0]
-    entries.append(("comment", "program ROM again, patched below: the OSD's cut-content option"))
+    entries.append(("comment", "program ROM again, patched below: the core runs it (Spear Voice Fix)"))
     entries.append(prog)
     for off, data in runs:
         entries.append(("patch", base + off, data))
@@ -699,6 +742,33 @@ def level_word(entries, family, files):
     if img is None:
         return 0
     return ai_level.config(bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]))
+
+
+def hack_gate(name, family, entries, romsets, files):
+    """Build 113: whether a set's finishing moves wait for the move's distance
+    (the distance gate, config byte 15 bit 2): the stock sets and UMK3 Plus
+    (Build 72: its windows are UMK3's, see finishing_moves.py PLUS_CLOSE)
+    always; another hack when its moves' condition routines are its parent's,
+    instruction for instruction (finishing_moves.same_conditions():
+    Juggernauts, Tournament Edition 2.0.042 and WaveNet against UMK3 rev
+    1.2, 150 of 150 each). Builds 97-112 gave the three no gate, so a move
+    went in at the FINISH HIM wherever the winner stood, the winner's
+    controls held off while it played (Gm0rk: "The auto fatalities dont
+    wait until the fighter is at the required distance before attempting
+    to do the fatality. The player gets stuck because its trying to do the
+    move")"""
+    h = hack_of(name)
+    if not h or h.plus:
+        return True
+    img, _ = assemble(entries, files)
+    pimg, _ = assemble(rom_layout(romsets[h.parent])[0], files)
+    if img is None or pimg is None:
+        return False
+    bad = finishing_moves.same_conditions(bytes(pimg[PROG_BASE:PROG_BASE + PROG_SIZE]),
+                                          bytes(img[PROG_BASE:PROG_BASE + PROG_SIZE]), family)
+    if bad:
+        print(f"{name}: finishing move conditions not {h.parent}'s ({len(bad)}): no distance gate", file=sys.stderr)
+    return not bad
 
 
 def finish_table(entries, family, files, gate=True):
@@ -739,10 +809,13 @@ def assemble(entries, files):
         elif e[0] == "interleave":
             width = e[1] // 8
             parts = []
-            for ld, lane in e[2]:
+            for item in e[2]:
+                ld, lane = item[0], item[1]
                 data = files.get(ld.crc) if files else None
                 if data is None:
                     return None, None
+                if len(item) > 2:                # Build 102: a slice of the file
+                    data = data[item[2]:item[2] + item[3]]
                 md5.update(data)                 # read order = MRA order
                 parts.append((data, lane))
             n = len(parts[0][0])
@@ -876,8 +949,10 @@ def entry_xml(e):
     if e[0] == "interleave":
         width = e[1] // 8
         out = [f'\t\t<interleave output="{e[1]}">']
-        for ld, lane in e[2]:
-            out.append(f'\t\t\t<part crc="{ld.crc}" name="{xml_escape(ld.name)}" map="{lane_map(lane, width)}"/>')
+        for item in e[2]:
+            ld, lane = item[0], item[1]
+            sl = f' offset="0x{item[2]:X}" length="0x{item[3]:X}"' if len(item) > 2 else ""
+            out.append(f'\t\t\t<part crc="{ld.crc}" name="{xml_escape(ld.name)}"{sl} map="{lane_map(lane, width)}"/>')
         out.append("\t\t</interleave>")
         return out
     raise ValueError(e)
@@ -890,7 +965,7 @@ OSD_DIPS = ("mk3", "umk3", "wwfmania", "openice", "nbahangt", "rmpgwt")
 
 
 def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt=0, kst=0, fin=0,
-              hack=False, fdb=b"", lvl=0, prog=None, plus=False):
+              hack=False, fdb=b"", lvl=0, prog=None, plus=False, noukk=False):
     names, pad, players = LAYOUTS[family if family != "umk3" else "mk3"]
     lines = ["<misterromdescription>"]
     lines.append(f"\t<name>{xml_escape(game.title)}</name>")
@@ -918,7 +993,7 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
     lines.append(f"0x{GFX_BASE:06X} graphics ({nslots} x 4 MB slots of MAME's video region: "
                  + " ".join("--" if x == 0xFF else f"{i}" for i, x in enumerate(slotmap)) + ")")
     if alt:
-        lines.append(f"0x{alt:07X} program ROM again with the cut-content patches (OSD)")
+        lines.append(f"0x{alt:07X} program ROM again with the cut-content patches (the core runs it)")
     lines.append("\t</romstruct>")
     cfg = [GAME_IDS[family]] + slotmap + [0xFF, (alt >> 13) & 0xFF, alt >> 21, kst & 0xFF, (kst >> 8) & 0xFF]
     att = attract_sound.config(prog) if prog and family in attract_sound.FAMILIES else b""
@@ -930,6 +1005,14 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
             tail[0] |= finishing_moves.FLAG_PLUS
         if not cheat_lines:
             tail[0] |= finishing_moves.FLAG_NOCHEAT
+        # Build 98: the HBMAME hacks' kode numbers, Ultimate Kombat Kode
+        # screen and EJB menu code (finishing_moves.FLAG_TE / NOUKK / NOEJB)
+        if family == "umk3" and prog and kombat_kodes.te_kodes(prog):
+            tail[0] |= finishing_moves.FLAG_TE
+        if family == "umk3" and noukk:
+            tail[0] |= finishing_moves.FLAG_NOUKK
+        if family == "umk3" and prog and not cut_content.ejb_code(prog):   # (MK3's check was not looked at)
+            tail[0] |= finishing_moves.FLAG_NOEJB
         if lvl:
             tail += [0] * (3 - len(tail))
             tail[1], tail[2] = lvl & 0xFF, lvl >> 8
@@ -957,6 +1040,14 @@ def write_mra(path, game, family, zips, entries, slotmap, md5, dips, dsw_default
                 if len(cfg) > finish_ready.CFG_AT:
                     raise SystemExit(f"{game.name}: {len(cfg)} config bytes before the ready loops' {finish_ready.CFG_AT}")
                 cfg += [0] * (finish_ready.CFG_AT - len(cfg)) + list(rd)
+        if prog and family == "umk3":
+            # Build 114: the palette ring's pointers, when MAME's penalty range
+            # does not cover them (WaveNet; bytes 1064-1069 stay 0)
+            pr = pal_ring.config(prog)
+            if pr:
+                if len(cfg) > pal_ring.CFG_AT:
+                    raise SystemExit(f"{game.name}: {len(cfg)} config bytes before the palette ring's {pal_ring.CFG_AT}")
+                cfg += [0] * (pal_ring.CFG_AT - len(cfg)) + list(pr)
     if family in ai_level.STATE_FAMILIES and kst:
         # Build 94: the state word's bits 17-16 (byte 40), then a 0
         if len(cfg) > ai_level.STATE_HI_AT:
@@ -1005,7 +1096,7 @@ def check_zip(entries, zpath):
         names = {i.filename: "%08x" % i.CRC for i in z.infolist() if not i.is_dir()}
     errs = []
     for e in entries:
-        loads = [e[1]] if e[0] == "file" else [ld for ld, _ in e[2]] if e[0] == "interleave" else []
+        loads = [e[1]] if e[0] == "file" else [item[0] for item in e[2]] if e[0] == "interleave" else []
         for ld in loads:
             if ld.crc not in crcs:
                 errs.append(f"{ld.name} (crc {ld.crc}) is not in {os.path.basename(zpath)}")
@@ -1057,10 +1148,15 @@ def main():
             raise SystemExit(f"{g.name}: family {family} has no game id")
         rs = romsets[g.name]
         entries, slotmap = rom_layout(rs)
-        alt = add_cut_content(entries, slotmap, family, md5files)
+        # Build 98: no copy for UMK3 Plus (the Spear Voice Fix is not on its
+        # OSD, the option's bit is a VS kode's button; its program now gives
+        # cut_content the Character Endings alone: its voices are 71h already).
+        # Build 112: the core always runs a set's copy (no OSD option), and
+        # Plus stays without one
+        alt = 0 if hack_of(g.name) and hack_of(g.name).plus else add_cut_content(entries, slotmap, family, md5files)
         kst = kode_state(entries, family, md5files, plus=bool(hack_of(g.name) and hack_of(g.name).plus))
         kst = kst or attract_state(entries, family, md5files)   # Build 94: WWF's, the Hangtimes' state
-        fin, fdb = finish_table(entries, family, md5files, gate=not hack_of(g.name) or hack_of(g.name).plus)   # UMK3 Plus too (Build 72: its windows are UMK3's, see finishing_moves.py PLUS_CLOSE)
+        fin, fdb = finish_table(entries, family, md5files, gate=hack_gate(g.name, family, entries, romsets, md5files))
         lvl = level_word(entries, family, md5files)
         img0, md5 = assemble(entries, md5files)
         if md5 is None:
@@ -1086,7 +1182,7 @@ def main():
                                 file_name(g.title) + ".mra")
         write_mra(path, g, family, zips, entries, slotmap, md5, dips, dsw_default, used, alt, kst, fin,
                   hack=bool(hack), fdb=fdb, lvl=lvl, prog=bytes(img0[PROG_BASE:PROG_BASE + PROG_SIZE]),
-                  plus=bool(hack and hack.plus))
+                  plus=bool(hack and hack.plus), noukk=bool(hack and hack.noukk))
 
         status = "written"
         if files:
