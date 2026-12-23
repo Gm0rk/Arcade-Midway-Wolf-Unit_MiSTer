@@ -1,5 +1,6 @@
 // ============================================================================
-//  wunit_mlnav.sv - which fighter the Move List window shows (MK3, UMK3)
+//  wunit_mlnav.sv - which fighter the Move List window shows (MK3, UMK3,
+//  Mortal Kombat Trilogy)
 //
 //  With the window up (OSD "Move List" On) the game is paused and the
 //  controllers' left and right (either player's) step through the fighters
@@ -11,6 +12,7 @@
 //  idx is 0 .. count-1, the same order as the OSD's Character option, so the
 //  window's page is its first page + idx. It keeps its value while the
 //  window is down (the window comes back on the fighter it was left at).
+//  Build 110: 6 bits (Mortal Kombat Trilogy's list has 35 pages).
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 // ============================================================================
@@ -24,10 +26,10 @@ module wunit_mlnav
 (
 	input            clk,
 	input            active,            // the window is up
-	input      [4:0] count,             // fighters in the list (15, 23 or 25)
+	input      [5:0] count,             // fighters in the list (15, 23, 25 or 35)
 	input            left,
 	input            right,
-	output reg [4:0] idx = 5'd0
+	output reg [5:0] idx = 6'd0
 );
 
 reg  [PRE-1:0] pre  = {PRE{1'b0}};
@@ -37,14 +39,14 @@ reg      [6:0] wait_n = 7'd0;           // ticks to the next step
 wire [1:0] dir  = (right & ~left) ? 2'd1 : (left & ~right) ? 2'd2 : 2'd0;
 wire       tick = &pre;
 
-wire [4:0] next = (idx + 5'd1 >= count) ? 5'd0 : idx + 5'd1;
-wire [4:0] prev = (idx == 5'd0) ? count - 5'd1 : idx - 5'd1;
+wire [5:0] next = (idx + 6'd1 >= count) ? 6'd0 : idx + 6'd1;
+wire [5:0] prev = (idx == 6'd0) ? count - 6'd1 : idx - 6'd1;
 
 always @(posedge clk) begin
 	pre <= pre + 1'b1;
 
 	if (idx >= count) begin
-		idx  <= 5'd0;                   // another game's list: start over
+		idx  <= 6'd0;                   // another game's list: start over
 		last <= 2'd0;
 	end
 	else if (!active || dir == 2'd0) begin
