@@ -1,0 +1,125 @@
+diff -ru a/src/mame/mame.lst b/src/mame/mame.lst
+--- a/src/mame/mame.lst	2026-12-16 03:06:30.083871075 +0000
++++ b/src/mame/mame.lst	2026-12-16 03:06:30.103871077 +0000
+@@ -49810,6 +49810,7 @@
+ umk3te2				/* UMK3 Tournament Edition 2.0.035 */
+ umk3te42			/* UMK3 Tournament Edition 2.0.042 */
+ umk3wn
++mk3trlgy
+ umk3jre
+ umk3z				/* UMK3 1.2 Zeus hack */
+ umk3ze
+diff -ru a/src/mame/williams/hbmidwunit.cpp b/src/mame/williams/hbmidwunit.cpp
+--- a/src/mame/williams/hbmidwunit.cpp	2026-12-16 03:06:30.076547132 +0000
++++ b/src/mame/williams/hbmidwunit.cpp	2026-12-16 03:06:30.095871076 +0000
+@@ -2237,6 +2237,59 @@
+ 	ROM_LOAD32_BYTE( "umk-u110.bin",  0x1400003, 0x100000, CRC(0038f205) SHA1(059c1c71a2d92ee6db36c09831d213a48a7e81d0) )
+ ROM_END
+ 
++ROM_START( mk3trlgy )
++	ROM_REGION16_LE( 0x1000000, "dcs", ROMREGION_ERASEFF )   // 8 chips U2-U9
++	ROM_LOAD16_BYTE( "l2.0_mortal_kombat_3_u2_ultimate.u2", 0x0000000, 0x100000, CRC(0785c589) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "l1_mortal_kombat_3_u3_music_spch.u3", 0x0200000, 0x100000, CRC(856fe411) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "l1_mortal_kombat_3_u4_music_spch.u4", 0x0400000, 0x100000, CRC(428a406f) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "l1_mortal_kombat_3_u5_music_spch.u5", 0x0600000, 0x100000, CRC(3b98a09f) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "mk3trlgy.u6", 0x0800000, 0x100000, CRC(3fae9bf2) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "mk3trlgy.u7", 0x0a00000, 0x100000, CRC(df1e314d) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "mk3trlgy.u8", 0x0c00000, 0x100000, CRC(b2df249d) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "mk3trlgy.u9", 0x0e00000, 0x100000, CRC(956bac74) SHA1(0000000000000000000000000000000000000000) )
++
++	ROM_REGION16_LE( 0x200000, "maincpu", 0 )   // 2 MB, mapped from FF000000
++	ROM_LOAD16_BYTE( "mk3trlgy.u54", 0x0000000, 0x100000, CRC(e9d50273) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD16_BYTE( "mk3trlgy.u63", 0x0000001, 0x100000, CRC(881ed5db) SHA1(0000000000000000000000000000000000000000) )
++
++	ROM_REGION( 0x1009, "serial_security:pic", 0 )
++	ROM_LOAD( "463_mk3_ultimate.u64", 0x0000000, 0x001009, CRC(4f425218) SHA1(0000000000000000000000000000000000000000) )
++
++	ROM_REGION( 0x2000000, "video", 0 )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u133_game_rom.u133", 0x0000000, 0x100000, CRC(79b94667) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u132_game_rom.u132", 0x0000001, 0x100000, CRC(13e95228) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u131_game_rom.u131", 0x0000002, 0x100000, CRC(41001e30) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u130_game_rom.u130", 0x0000003, 0x100000, CRC(49379dd7) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u129_game_rom.u129", 0x0400000, 0x100000, CRC(ccce19cf) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u128_game_rom.u128", 0x0400001, 0x100000, CRC(7ea44cdf) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u127_game_rom.u127", 0x0400002, 0x100000, CRC(b152aefc) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u126_game_rom.u126", 0x0400003, 0x100000, CRC(a524170f) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u125_game_rom.u125", 0x0800000, 0x100000, CRC(2eafc5ed) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u124_game_rom.u124", 0x0800001, 0x100000, CRC(7d81d3ee) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u123_game_rom.u123", 0x0800002, 0x100000, CRC(4d99019e) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "l1_mortal_kombat_3_u122_game_rom.u122", 0x0800003, 0x100000, CRC(3c9a55c8) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u121.bin", 0x0c00000, 0x100000, CRC(6aa9e6a2) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u120.bin", 0x0c00001, 0x100000, CRC(ddacb697) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u119.bin", 0x0c00002, 0x100000, CRC(19d63c9b) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u118.bin", 0x0c00003, 0x100000, CRC(26091470) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u117", 0x1000000, 0x100000, CRC(cf2963f1) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u116", 0x1000001, 0x100000, CRC(df05537e) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u115", 0x1000002, 0x100000, CRC(cf593896) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u114", 0x1000003, 0x100000, CRC(7c928441) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u113.bin", 0x1400000, 0x100000, CRC(a375fff3) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u112.bin", 0x1400001, 0x100000, CRC(a9181612) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u111.bin", 0x1400002, 0x100000, CRC(cb0fa37d) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "umk-u110.bin", 0x1400003, 0x100000, CRC(6d9beb26) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u109", 0x1800000, 0x100000, CRC(3c4143f2) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u108", 0x1800001, 0x100000, CRC(a15c6cc6) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u107", 0x1800002, 0x100000, CRC(badcb45e) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u106", 0x1800003, 0x100000, CRC(eca04917) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u105", 0x1c00000, 0x100000, CRC(8fb7bf4e) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u104", 0x1c00001, 0x100000, CRC(a1604083) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u103", 0x1c00002, 0x100000, CRC(e114be49) SHA1(0000000000000000000000000000000000000000) )
++	ROM_LOAD32_BYTE( "mk3trlgy.u102", 0x1c00003, 0x100000, CRC(77fc3f35) SHA1(0000000000000000000000000000000000000000) )
++ROM_END
++
+ ROM_START( umk3wn )
+ 	ROM_REGION16_LE( 0x800000, "dcs", ROMREGION_ERASEFF )
+ 	ROM_LOAD16_BYTE( "l2.0_mortal_kombat_3_u2_ultimate.u2", 0x000000, 0x100000, CRC(3838cfe5) SHA1(e3d2901f3bae1362742fc6ee0aa31c9f63b4dfa3) )
+@@ -2523,6 +2576,7 @@
+ GAME( 2018, mk3s01,         mk3,  wunit_picsim, mk3, midwunit_state, init_mk3,  ROT0, "hack", "Mortal Kombat 3 (Revision 2.1 K, 2018-02-20)", MACHINE_SUPPORTS_SAVE )
+ GAME( 2021, mk3s02,         mk3,  wunit_picsim, mk3, midwunit_state, init_mk3,  ROT0, "hack", "Mortal Kombat 3 (Revision 2.1 SP4K, 2021-08-05)", MACHINE_SUPPORTS_SAVE )
+ // Ultimate Mortal Kombat 3
++GAME( 2026, mk3trlgy,       umk3, wunit_trilogy, mk3, midwunit_state, init_umk3, ROT0, "hack (Steve Gordon)", "Mortal Kombat Trilogy (Arcade Backport, RC1, local reference)", MACHINE_SUPPORTS_SAVE )
+ GAME( 2010, umk3j,          umk3, wunit_picemu, mk3, midwunit_state, init_umk3, ROT0, "Midway", "Ultimate Mortal Kombat 3 (rev 1.2) Juggernauts Hack v1.0", MACHINE_SUPPORTS_SAVE )
+ GAME( 2009, umk3z,          umk3, wunit_picemu, mk3, midwunit_state, init_umk3, ROT0, "Midway", "Ultimate Mortal Kombat 3 (rev 1.2) Zeus hack", MACHINE_SUPPORTS_SAVE )
+ GAME( 2009, umk3ze,         umk3, wunit_picemu, mk3, midwunit_state, init_umk3, ROT0, "Midway", "Ultimate Mortal Kombat 3 (rev 1.2) Zeus hack (set 2)", MACHINE_SUPPORTS_SAVE )
+diff -ru a/src/mame/williams/midwunit.cpp b/src/mame/williams/midwunit.cpp
+--- a/src/mame/williams/midwunit.cpp	2026-12-16 03:06:30.072928225 +0000
++++ b/src/mame/williams/midwunit.cpp	2026-12-16 03:06:30.092390834 +0000
+@@ -669,6 +669,20 @@
+ 	MIDWAY_SERIAL_PIC_EMU(config, m_midway_serial_pic_emu);
+ }
+ 
++// local reference build only: Mortal Kombat Trilogy (Arcade Backport) has a 2 MB program,
++// mapped from FF000000 (its reset vector is in the top MB, as on every Wolf Unit game)
++void midwunit_state::main_map_2m(address_map &map)
++{
++	main_map(map);
++	map(0xff000000, 0xffffffff).rom().region("maincpu", 0);
++}
++
++void midwunit_state::wunit_trilogy(machine_config &config)
++{
++	wunit_picemu(config);
++	m_maincpu->set_addrmap(AS_PROGRAM, &midwunit_state::main_map_2m);
++}
++
+ 
+ 
+ /*************************************
+diff -ru a/src/mame/williams/midwunit.h b/src/mame/williams/midwunit.h
+--- a/src/mame/williams/midwunit.h	2026-12-16 03:06:30.063871074 +0000
++++ b/src/mame/williams/midwunit.h	2026-12-16 03:06:30.092350954 +0000
+@@ -38,6 +38,7 @@
+ 	void wunit(machine_config &config);
+ 	void wunit_picemu(machine_config &config);
+ 	void wunit_picsim(machine_config &config);
++	void wunit_trilogy(machine_config &config);   // local reference: 2 MB program at FF000000
+ 
+ 	void init_mk3r10();
+ 	void init_nbahangt();
+@@ -69,6 +70,7 @@
+ 
+ 	void init_mk3_common();
+ 	void main_map(address_map &map) ATTR_COLD;
++	void main_map_2m(address_map &map) ATTR_COLD;
+ 
+ 	required_device<tms340x0_device> m_maincpu;
+ 	required_device<midtunit_video_device> m_video;
