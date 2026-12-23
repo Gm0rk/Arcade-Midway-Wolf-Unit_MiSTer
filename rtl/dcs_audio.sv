@@ -37,7 +37,12 @@
 //               the DSP boots and runs
 //
 //  The sound ROMs sit in SDRAM from 0x100000, chip n at n x 1 MB, so the
-//  byte of ROM word w is at 0x100000 + w. They are read through channel 0
+//  byte of ROM word w is at 0x100000 + w. The bank register has 11 bits
+//  (2048 banks, 8 MB: sockets U2-U9); MAME takes the bank modulo the banks
+//  its region holds, so a set with four chips sees banks 1024-2047 as
+//  0-1023, as here. Build 102: a set with chips in U6-U9 (Mortal Kombat
+//  Trilogy) gives their SDRAM address in rom_hi; banks 1024-2047 come from
+//  there. They are read through channel 0
 //  (the highest priority) in 8-byte lines, with a 32-line cache in front:
 //  the DSP streams compressed sound from a handful of places at once.
 //
@@ -63,7 +68,8 @@ module dcs_audio
 	output     [15:0] control,       // latch control (MAME control_r)
 
 	// sound ROM: SDRAM channel 0, 8-byte lines (req toggles, ack follows)
-	output reg [24:3] rom_addr,
+	output reg [25:3] rom_addr,
+	input      [25:13] rom_hi,       // Build 102: U6-U9 in SDRAM (8 KB units; 0: a set with U2-U5 only)
 	output reg        rom_req,
 	input             rom_ack,
 	input      [63:0] rom_data,
@@ -201,15 +207,15 @@ end
 //----------------------------------------------------------------------------
 
 reg  [63:0] lc_data [0:31];
-reg  [16:0] lc_tag  [0:31];
+reg  [17:0] lc_tag  [0:31];
 reg  [31:0] lc_val;
 reg   [4:0] lc_ra;
 reg  [63:0] lc_q;
-reg  [16:0] lc_tq;
+reg  [17:0] lc_tq;
 reg         lc_we;
 reg   [4:0] lc_wa;
 reg  [63:0] lc_wd;
-reg  [16:0] lc_wt;
+reg  [17:0] lc_wt;
 always @(posedge clk) begin
 	if (lc_we) begin
 		lc_data[lc_wa] <= lc_wd;
@@ -230,7 +236,11 @@ reg         b_pm, b_we, b_boot;
 reg  [13:0] b_addr;
 reg  [23:0] b_wdata;
 reg   [1:0] b_src;                       // B_RAM result: 0 ext RAM (24), 1 ext RAM hi (DM), 2 data RAM
-reg  [21:0] b_line;                      // ROM line (byte address / 8)
+reg  [22:0] b_line;                      // ROM line (byte address / 8)
+
+// the bank's first line: U2-U5 from ROM_BASE, U6-U9 (bank bit 10) from
+// rom_hi when the set has them
+wire [22:0] bank_line = ((rom_hi != 13'd0 && bank[10]) ? {rom_hi, 10'd0} : {1'b0, ROM_BASE[24:3]}) + {4'd0, bank[9:0], 9'd0};
 reg   [2:0] b_byte;
 
 wire  [7:0] lc_byte = lc_q[{b_byte, 3'b000} +: 8];
@@ -275,7 +285,7 @@ always @(posedge clk) begin
 			if (boot_req) begin
 				// boot byte: the bank's page
 				b_boot <= 1'b1;
-				b_line <= (ROM_BASE[24:3] + {3'd0, bank[9:0], 9'd0}) + {13'd0, boot_addr[11:3]};
+				b_line <= bank_line + {14'd0, boot_addr[11:3]};
 				b_byte <= boot_addr[2:0];
 				lc_ra  <= boot_addr[7:3];
 				bst    <= B_ROM;
@@ -339,7 +349,7 @@ always @(posedge clk) begin
 						end
 						else begin
 							// ROM window: word (bank x 4K + offset), FF above the byte
-							b_line <= (ROM_BASE[24:3] + {3'd0, bank[9:0], 9'd0}) + {13'd0, ext_addr[11:3]};
+							b_line <= bank_line + {14'd0, ext_addr[11:3]};
 							b_byte <= ext_addr[2:0];
 							lc_ra  <= ext_addr[7:3];
 							bst    <= B_ROM;
@@ -370,7 +380,7 @@ always @(posedge clk) begin
 		B_ROM: bst <= B_ROMCHK;
 
 		B_ROMCHK: begin
-			if (lc_val[lc_ra] && lc_tq == b_line[21:5]) begin
+			if (lc_val[lc_ra] && lc_tq == b_line[22:5]) begin
 				if (b_boot) begin
 					boot_data <= lc_byte;
 					boot_ack  <= 1'b1;
@@ -392,7 +402,7 @@ always @(posedge clk) begin
 			lc_we          <= 1'b1;
 			lc_wa          <= b_line[4:0];
 			lc_wd          <= rom_data;
-			lc_wt          <= b_line[21:5];
+			lc_wt          <= b_line[22:5];
 			lc_val[b_line[4:0]] <= 1'b1;
 			if (b_boot) begin
 				boot_data <= rd_byte;
