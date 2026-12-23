@@ -13,7 +13,9 @@
 //
 //  Usage: Vwunit_movelist PAGE OUT.ppm [-off] [-logo N]
 //    -off      the window off: the picture must come out unchanged
-//    -logo N   behind the text: 0 the dimmed picture, 1 MK3's logo, 2 UMK3's
+//    -logo N   behind the text: 0 the dimmed picture, 1 MK3's logo, 2 UMK3's,
+//              3-5 Open Ice's and the Hangtimes', 6 Mortal Kombat Trilogy's
+//              title screen (Build 110)
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 // ============================================================================
