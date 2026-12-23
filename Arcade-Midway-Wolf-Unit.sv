@@ -112,7 +112,7 @@ localparam CONF_STR = {
 	"h2h4P2O[125],Coinage Source,CMOS,Dipswitch;",
 	"H4P2O[119],Counters,Two,One;",
 	"h2h4P2O[116:115],Counters,One 1/1,One Totalizing,Two 1/1;",
-	"h5P2O[114:113],Country,USA,French,German;",
+	"h2h5P2O[114:113],Country,USA,French,German;",
 	"h2H7P2O[95],Head Size,Normal,Large;",
 	"h2h7P2O[117],Powerup Test,Off,On;",
 	"h2H8P2O[94],Realtime Clock,No,Yes;",
@@ -123,14 +123,12 @@ localparam CONF_STR = {
 	"P2-;",
 	"P2O[9],Service Menu,Off,On;",
 	// Sound Options (P5; MK3 / UMK3 and Open Ice): Attract Sound (status bit 10, read at reset; the units are the MRA's,
-	// tools/attract_sound.py), then UMK3's Spear Voice Fix (Build 89; was Scorpion - Smoke Voice Fix, too long for the line; not on Plus: it has no patched program copy)
+	// tools/attract_sound.py). Build 112: UMK3's Spear Voice Fix (Build 89, status bit 17) is no longer an option: the
+	// fix is always on where the MRA brings its patched program copy (Gm0rk: "Make Scorpion/Smoke spear sound default
+	// and the only option for all that have the option. i can be removed from the osd."), see Hidden menus and cut content
 	"P5O[10],Attract Sound,Default,Always On;",
 	"P5-;",
 	"P5-,Reset to Apply Changes;",
-	"H4H6P5-;",
-	"H4H6P5O[17],Spear Voice Fix,Off,On;",
-	"H4H6P5-,  \"Get over here!\" and;",
-	"H4H6P5-,  \"Come here!\" uncut;",
 	// MK3 / UMK3: Kombat Kodes (P3, opened from the Extras page: the links to P4 Fight and Messages, P6 Kombat Zone
 	// and, on UMK3 Plus, P7 Plus VS Kodes; then the Ultimate Kombat Kodes with their note and Clear Kombat Kode,
 	// which come after the other kodes in the string because a page lists its lines in file order and the kode
@@ -145,10 +143,13 @@ localparam CONF_STR = {
 	"P4RK,No Powerbars 987-123;",
 	"P4RL,Unlimited Run 466-466;",
 	"P4RM,Dark Kombat 688-422;",
-	"P4RN,Randper Kombat 460-460;",
+	"H5P4RN,Randper Kombat 460-460;",
+	"h5P4RN,Randper Kombat 411-411;",
 	"P4RO,Psycho Kombat 985-125;",
-	"P4RP,P1 Half Power 033-000;",
-	"P4RQ,P2 Half Power 000-033;",
+	"H5P4RP,P1 Half Power 033-000;",
+	"h5P4RP,P1 Half Power 303-000;",
+	"H5P4RQ,P2 Half Power 000-033;",
+	"h5P4RQ,P2 Half Power 000-303;",
 	"P4RR,P1 Quarter Power 707-000;",
 	"P4RS,P2 Quarter Power 000-707;",
 	"H6P4RT,Sans Power 044-440;",
@@ -187,23 +188,26 @@ localparam CONF_STR = {
 	"P4R[103],No Fear 282-282;",
 	"P4R[104],No Knowledge 123-926;",
 	"H6P4R[105],Revision 999-999;",
-	"H6P4R[106],MK Live Tour 550-550;",
-	"H6P4R[107],Rain Can Be Found 717-313;",
+	"H5H6P4R[106],MK Live Tour 550-550;",
+	"h5H6P4R[106],MK Live Tour 101-000;",
+	"H5H6P4R[107],Rain Can Be Found 717-313;",
+	"h5H6P4R[107],Rain Can Be Found 000-101;",
 	"H6P4R[108],Don't Jump At Me 448-844;",
-	"H6P4R[11],Skunky !! 122-221;",
+	"H5H6P4R[11],Skunky !! 122-221;",
+	"h5H6P4R[11],Skunky !! 100-001;",
 	"H6P4R[64],Whatcha Gun Do ? 004-400;",
-	"P3-;",
-	"P3-,Ultimate Kombat Kodes;",
-	"H4H6P3R[65], Mileena 22264-22264;",
-	"H4H6P3R[66], Ermac 12344-44321;",
-	"H4H6P3R[67], Classic Sub-Zero 81835-81835;",
+	"HFP3-;",
+	"HFP3-,Ultimate Kombat Kodes;",
+	"H4H6HFP3R[65], Mileena 22264-22264;",
+	"H4H6HFP3R[66], Ermac 12344-44321;",
+	"H4H6HFP3R[67], Classic Sub-Zero 81835-81835;",
 	"h4H6P3R[65], Chameleon 78737-87465;",
 	"h4H6P3R[66], Super Sub-Zero 53555-04552;",
 	"h4H6P3R[67], Triborg 82796-67984;",
 	"h6P3R[73], Smoke 10902-22234;",
-	"P3-;",
-	"P3-,Set at the next game over;",
-	"P3-,while the fighter is locked;",
+	"HFP3-;",
+	"HFP3-,Set at the next game over;",
+	"HFP3-,while the fighter is locked;",
 	"P3-;",
 	"P3R[92],Clear Kombat Kode;",
 	// UMK3 Plus: its 16 VS kodes, one button each, on a page of their own (P7): the bits are the ones the DIP lines
@@ -231,97 +235,88 @@ localparam CONF_STR = {
 	"h6P9O[72:68],Character,Cyrax,Jax,Kabal,Kano,Kung Lao,Liu Kang,Nightwolf,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
 	"H6P9O[72:68],Character,Classic Sub-Zero,Cyrax,Ermac,Human Smoke,Jade,Jax,Kabal,Kano,Kitana,Kung Lao,Liu Kang,Mileena,Nightwolf,Reptile,Scorpion,Sektor,Shang Tsung,Sheeva,Sindel,Smoke,Sonya,Stryker,Sub-Zero;",
 	"P9-;",
-	"H0HBP9rP,Eye Laser      Outside-half;",
-	"H0HCP9rP,Kiss of Death      Anywhere;",
-	"H0HDP9rP,Arm Blades            Close;",
-	"H0HEP9rP,Spirit Light          Close;",
-	"H0HFP9rP,Ice Breath     Outside-half;",
-	"H7HBP9rP,Taser           Full screen;",
-	"H7HCP9rP,Scream                Close;",
-	"H7HDP9rP,Compactor     Sweep-outside;",
-	"H7HEP9rP,Self-Destruct         Close;",
-	"H7HFP9rP,Tornado            Anywhere;",
+	"H9HDP9rP,Eye Laser      Outside-half;",
+	"h7h8h9hAhBhChDhEP9rP,Kiss of Death      Anywhere;",
+	"H7hBhChDhEP9rP,Arm Blades            Close;",
+	"H7HDP9rP,Spirit Light          Close;",
+	"h7h8h9hAHCP9rP,Ice Breath     Outside-half;",
+	"h7h8h9hAHBP9rP,Taser           Full screen;",
+	"H8HCP9rP,Scream                Close;",
+	"h7h8h9hAHEP9rP,Compactor     Sweep-outside;",
+	"H7HBP9rP,Self-Destruct         Close;",
+	"h7h8h9hAHDP9rP,Tornado            Anywhere;",
 	"H8HBP9rP,Head Inflation   Sweep-half;",
-	"H8HCP9rP,Ground Pound          Close;",
+	"H7HCP9rP,Ground Pound          Close;",
 	"H8HDP9rP,Spike Bed             Close;",
-	"H8HEP9rP,Inferno            Anywhere;",
-	"H8HFh3P9rP,Earth Bomb     Half or full;",
+	"H8hBhChDhEP9rP,Inferno            Anywhere;",
+	"H7HEh3P9rP,Earth Bomb     Half or full;",
 	"H9HBP9rP,Fan Decap             Close;",
-	"H9HCP9rP,Staff Shake           Close;",
-	"H9HDP9rP,Nail Spit      Half or full;",
-	"H9HEP9rP,Hell Clones           Close;",
-	"H9HFP9rP,Head Snack     Outside-half;",
+	"H9hBhChDhEP9rP,Staff Shake           Close;",
+	"H9HEP9rP,Nail Spit      Half or full;",
+	"H9HCP9rP,Hell Clones           Close;",
+	"HAHEP9rP,Head Snack     Outside-half;",
 	"HAHBP9rP,TK Slam          Sweep-half;",
 	"HAHCP9rP,Head Rip              Close;",
 	"HAHDh4P9rP,Fatality       Outside-half;",
-	"H0HBP9rQ,Skeleton Rip          Close;",
-	"H0HCh3P9rQ,Bubble Crush   Half or full;",
-	"H0HDP9rQ,Giant Stomp    Half or full;",
-	"H0HEP9rQ,Axe Lightning  Outside-half;",
-	"H0HFP9rQ,Freeze Shatter        Close;",
-	"H7HBP9rQ,Time Bomb             Close;",
-	"H7HCP9rQ,Hair Spin     Close-outside;",
-	"H7HDP9rQ,Flamethrower    Half screen;",
-	"H7HEP9rQ,Helicopter         Anywhere;",
-	"H7HFP9rQ,Hat Slice       Close-sweep;",
+	"H9HDP9rQ,Skeleton Rip          Close;",
+	"h7h8h9hAhBhChDhEh3P9rQ,Bubble Crush   Half or full;",
+	"H7hBhChDhEP9rQ,Giant Stomp    Half or full;",
+	"H7HDP9rQ,Axe Lightning  Outside-half;",
+	"h7h8h9hAHCP9rQ,Freeze Shatter        Close;",
+	"h7h8h9hAHBP9rQ,Time Bomb             Close;",
+	"H8HCP9rQ,Hair Spin     Close-outside;",
+	"h7h8h9hAHEP9rQ,Flamethrower    Half screen;",
+	"H7HBP9rQ,Helicopter         Anywhere;",
+	"h7h8h9hAHDP9rQ,Hat Slice       Close-sweep;",
 	"H8HBh3P9rQ,Scary Face            Close;",
 	"H8HBH3P9rQ,Scary Face         Anywhere;",
-	"H8HCP9rQ,Skin Rip              Close;",
+	"H7HCP9rQ,Skin Rip              Close;",
 	"H8HDP9rQ,Soul Steal            Close;",
-	"H8HEP9rQ,Arcade Drop        Anywhere;",
-	"H8HFh3P9rQ,Bomb Swallow  Sweep-outside;",
+	"H8hBhChDhEP9rQ,Arcade Drop        Anywhere;",
+	"H7HEh3P9rQ,Bomb Swallow  Sweep-outside;",
 	"H9HBP9rQ,Kiss of Death         Close;",
-	"H9HCP9rQ,Staff Impale          Close;",
-	"H9HDP9rQ,Bone Spit             Close;",
-	"H9HEP9rQ,Toasty         Outside-half;",
-	"H9HFP9rQ,Acid Spit             Sweep;",
-	"HAhCP9rQ,Head Punch            Close;",
+	"H9hBhChDhEP9rQ,Staff Impale          Close;",
+	"H9HEP9rQ,Bone Spit             Close;",
+	"H9HCP9rQ,Toasty         Outside-half;",
+	"HAHEP9rQ,Acid Spit             Sweep;",
+	"HAhChEP9rQ,Head Punch            Close;",
 	"HAHCh4P9rQ,Fatality              Close;",
-	"hFP9rR,Stage Fatality        Close;",
-	"h8HFP9rR,Stage Fatality        Close;",
-	"H8HFh3P9rR,Stage Fatality        Close;",
-	"H0hEh3P9rT,Friendship         Anywhere;",
-	"H7hDh3P9rT,Friendship         Anywhere;",
-	"H8hFh3P9rT,Friendship         Anywhere;",
-	"H0HEh3P9rT,Friendship       Past sweep;",
-	"H7HDh3P9rT,Friendship     Half or full;",
-	"H8HFh3P9rT,Friendship     Half or full;",
-	"H9hEhFP9rT,Friendship         Anywhere;",
-	"H9HEP9rT,Friendship      Close-sweep;",
-	"H9HFP9rT,Friendship      Close-sweep;",
+	"hEP9rR,Stage Fatality        Close;",
+	"h7HEP9rR,Stage Fatality        Close;",
+	"H7HEh3P9rR,Stage Fatality        Close;",
+	"h9hAhDhEh3P9rT,Friendship         Anywhere;",
+	"h7hAHDh3P9rT,Friendship         Anywhere;",
+	"H7HDh3P9rT,Friendship       Past sweep;",
+	"h9hAHEh3P9rT,Friendship     Half or full;",
+	"H9hChDP9rT,Friendship         Anywhere;",
+	"H9HCP9rT,Friendship      Close-sweep;",
+	"HAHEP9rT,Friendship      Close-sweep;",
 	"HAHBh4P9rT,Friendship       Past sweep;",
 	"HAHCh4P9rT,Friendship      Close-sweep;",
 	"HAHDh4P9rT,Friendship         Anywhere;",
 	"H9P9rU,Babality           Anywhere;",
-	"H0HBP9rU,Babality           Anywhere;",
-	"HAHDP9rU,Babality           Anywhere;",
-	"h9hAhBh3P9rU,Babality           Anywhere;",
-	"H7HBh3P9rU,Babality           Anywhere;",
-	"H8HBh3P9rU,Babality           Anywhere;",
-	"HAhDh4P9rU,Babality           Anywhere;",
-	"hEP9rV,Mercy            Past sweep;",
-	"h7HEP9rV,Mercy            Past sweep;",
-	"H7HEh3P9rV,Mercy            Past sweep;",
-	"H0P9rS,Animality             Close;",
-	"H9hBP9rS,Animality             Close;",
-	"H7HDP9rS,Animality             Close;",
-	"H7HFP9rS,Animality             Close;",
-	"H8HCP9rS,Animality             Close;",
-	"H7HBP9rS,Animality             Sweep;",
-	"H7HCP9rS,Animality          Anywhere;",
-	"H7HEh3P9rS,Animality             Close;",
+	"HAhBhCP9rU,Babality           Anywhere;",
+	"h9hAh3P9rU,Babality           Anywhere;",
+	"HAhDhEh4P9rU,Babality           Anywhere;",
+	"hBP9rV,Mercy            Past sweep;",
+	"h7HBP9rV,Mercy            Past sweep;",
+	"H7HBh3P9rV,Mercy            Past sweep;",
+	"h8hAhBhEP9rS,Animality             Close;",
+	"h7HEP9rS,Animality             Close;",
+	"h7h8h9hAHBP9rS,Animality             Sweep;",
+	"H8HCP9rS,Animality          Anywhere;",
+	"H7HBh3P9rS,Animality             Close;",
 	"H8HBh3P9rS,Animality             Close;",
-	"H8HDP9rS,Animality     Sweep-outside;",
-	"H8HEP9rS,Animality     Sweep-outside;",
-	"H8HFH3P9rS,Animality        Past sweep;",
+	"H8hBhCP9rS,Animality     Sweep-outside;",
+	"H7HEH3P9rS,Animality        Past sweep;",
 	"H9HBP9rS,Animality       Close-sweep;",
 	"HAHBh4P9rS,Animality             Close;",
 	"P9-;",
 	"P9R[91],Clear the set move;",
-	"hFH3P9-;",
-	"h8HFH3P9-;",
-	"HAhBP9-;",
-	"H8HFP9-;",
+	"hEH3P9-;",
+	"h7HEH3P9-;",
+	"HAhBhEP9-;",
+	"H7HEP9-;",
 	"HAHBH4P9-;",
 	"P9-,Select a finishing move;",
 	"P9-,and move to the;",
@@ -336,17 +331,19 @@ localparam CONF_STR = {
 	// Secret Code List (Hangtimes bit 92, Open Ice bit 110: Off / On; the window stays up until it is turned Off and
 	// left and right turn its pages), Midway Menu (Hangtimes: a trigger on bit 16, like Open EJB Menu). Rampage: Cheats.
 	"P8-;",
-	"H2P8P9,Auto Finishing Moves;",
-	"H2H4P8C,Cheats;",
+	"H0H2P8P9,Auto Finishing Moves;",
+	"H2h0hFP8P9,Auto Finishing Moves;",
+	"H2H4HFP8C,Cheats;",
 	"h2HCP8C,Cheats;",
 	"H2P8O[116:113],Fixed AI Difficulty,Off,0,1,2,3,4,5,6,7,8,9;",
 	"h2H7HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5,6,7,8,9,10;",
 	"h2H8HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5,6,7,8,9,10;",
-	"h5HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5;",
-	"H2P8P3,Kombat Kodes;",
+	"h2h5HBP8O[72:68],Fixed AI Difficulty,Off,1,2,3,4,5;",
+	"H0H2P8P3,Kombat Kodes;",
+	"H2h0hFP8P3,Kombat Kodes;",
 	"H2P8O[117],Move List,Off,On;",
-	"H2P8R[16],Open EJB Menu (Attract Mode);",
-	"H2P8-,  Hidden Alternate Test Menu;",
+	"H0H2P8R[16],Open EJB Menu (Attract Mode);",
+	"H0H2P8-,  Hidden Alternate Test Menu;",
 	"h2H3P8O[92],Secret Code List,Off,On;",
 	"h2H7P8O[110],Secret Code List,Off,On;",
 	"h2H3P8R[16],Midway Menu;",
@@ -356,7 +353,7 @@ localparam CONF_STR = {
 	"R[0],Reset and close OSD;",
 	"J1,B1,B2,B3,B4,B5,B6,Start,Coin,Test,Pause;",
 	"jn,A,B,X,Y,L,R,Start,Select,,;",
-	"I,Kode set for next VS screen,Kode set for next game over,Kombat Kode entered,FINISH HIM is over: the move\nstays set,Not this fighter's FINISH HIM:\nthe move waits for a later one,Finishing move entered,Finishing moves need this release's MRA,The winner has no such move,The game did not take the move,Too close: step back,Too far: step closer,Finishing move set: it plays\nat the winner's FINISH HIM,Set finishing move cleared,Mercy is only in round 3:\nthe move waits for a later one,Kombat Kode cleared,No Kombat Kode was waiting;",
+	"I,Kode set for next VS screen,Kode set for next game over,Kombat Kode entered,FINISH HIM is over: the move\nstays set,Not this fighter's FINISH HIM:\nthe move waits for a later one,Finishing move entered,Finishing moves need this release's MRA,The winner has no such move,The game did not take the move,Too close: step back,Too far: step closer,Finishing move set: it plays\nat the winner's FINISH HIM,Set finishing move cleared,Mercy is only in round 3:\nthe move waits for a later one,Kombat Kode cleared,No Kombat Kode was waiting,This game shows no Ultimate\nKombat Kode screen,This game's EJB menu code\nis not in its program,This set needs a 64 MB\nor 128 MB SDRAM module;",
 	"V,v",`BUILD_DATE
 };
 
@@ -364,6 +361,9 @@ localparam CONF_STR = {
 reg         is_mk;                   // MK3 / UMK3: EJB menu, Kombat Kodes
 reg         is_umk3;                 // UMK3: its own Kombat Kodes
 wire        kode_info_req;           // the Kombat Kode player's OSD messages
+reg         ejb_info_req;            // Open EJB Menu on a game without the menu's code (Build 98): message 18
+reg         room_info_req;           // Build 102: the set needs a 64 MB or 128 MB SDRAM module: message 19 (20 until Build 105)
+wire [15:0] sdram_sz;                // the module's size from Main_MiSTer: [15] known, [1:0] 1 32 MB, 2 64 MB, 3 128 MB
 wire  [7:0] kode_info;
 wire        fin_info_req;            // the finishing move player's
 wire  [7:0] fin_info;
@@ -406,6 +406,7 @@ hps_io #(.CONF_STR(CONF_STR), .CONF_STR_BRAM(1), .WIDE(1)) hps_io
 	.HPS_BUS             (HPS_BUS),
 	.EXT_BUS             (),
 	.gamma_bus           (gamma_bus),
+	.sdram_sz            (sdram_sz),
 
 	.forced_scandoubler  (forced_scandoubler),
 	.direct_video        (direct_video),
@@ -413,8 +414,8 @@ hps_io #(.CONF_STR(CONF_STR), .CONF_STR_BRAM(1), .WIDE(1)) hps_io
 
 	.buttons             (buttons),
 	.status              (status),
-	.info_req            (kode_info_req | fin_info_req),
-	.info                (fin_info_req ? fin_info : kode_info),
+	.info_req            (kode_info_req | fin_info_req | ejb_info_req | room_info_req),
+	.info                (fin_info_req ? fin_info : ejb_info_req ? 8'd18 : room_info_req ? 8'd19 : kode_info),
 
 	// no option is written back to the OSD (the Midway Menu is a trigger now)
 	.status_in           (status & ~PLUS_VS_MASK),
@@ -424,13 +425,34 @@ hps_io #(.CONF_STR(CONF_STR), .CONF_STR_BRAM(1), .WIDE(1)) hps_io
 	// their lines, h2: the other games'), 4 WWF or a Hangtime, on MK3 / UMK3
 	// UMK3 Plus (its own Kombat Kodes, no Cheats item; the lines that use 4
 	// for the other games carry h2 or H2 as well), 5 a
-	// Hangtime, 6 not UMK3 (5 is 0 on MK3 / UMK3). Bits 0, 3 and
-	// 7-15 are on MK3 / UMK3 the finishing moves' (character, MK3 1.x
-	// table; their lines are on the MK-only page P9), on the other games 3
+	// Hangtime (its lines carry h2: on MK3 / UMK3 bit 5 is UMK3 Tournament
+	// Edition's, Build 98: its six kode lines with its own numbers, h5, in
+	// place of the stock ones, H5), 6 not UMK3. Bits 3 and
+	// 7-14 are on MK3 / UMK3 the finishing moves' (character, MK3 1.x
+	// table; their lines are on the MK-only page P9; Build 105: the
+	// characters of group 0 have no bit of their own, their lines carry
+	// h7h8h9hA; Build 113: nor those of index 3, hBhChDhE, and the places
+	// are tools/finishing_moves.py's PLACE, which freed bit 15), and bit 0
+	// (Build 105) is set on a set the core's MK3 / UMK3 extras are not on
+	// yet (MRA config byte 1068 bit 0, Mortal Kombat Trilogy): their lines
+	// carry H0 and hide (Gm0rk: "Instead of 'The core's extras are not on
+	// this set yet' just hide the osd item."): Auto Finishing Moves,
+	// Kombat Kodes and Open EJB Menu (and Spear Voice Fix until Build 108,
+	// which gives the set its patched copy, and Move List until Build 110,
+	// which gives it its own list). Build 113 (Gm0rk: "Some alternate mras
+	// have grayed out option. Remove any options from the osd that arent
+	// available."): bit 15 is set on the hacks whose MRA has no cheats and
+	// whose game never shows the Ultimate Kombat Kode screen (Juggernauts,
+	// Tournament Edition, WaveNet: mk_bare): the Cheats line (Main_MiSTer
+	// greys it out when the MRA has none) and the Ultimate Kombat Kodes
+	// carry HF; bit 0 is set on WaveNet too (cfg_noejb: no EJB menu code in
+	// its program), so Open EJB Menu hides there, and the Auto Finishing
+	// Moves and Kombat Kodes links have a second line, h0hF, for WaveNet
+	// (bits 0 and F set; Trilogy has F clear). On the other games 3
 	// not a Hangtime, 7 not Open Ice, 8 not WWF, 9 not Open Ice or Rampage,
 	// A (10) not a Hangtime or Open Ice, B (11) no Fixed AI Difficulty call
 	// sites in the MRA, C (12) the MRA has no cheats (no Cheats line)
-	.status_menumask     (is_mk ? {fin_menu[15:7], ~is_umk3, 1'b0, cfg_plus, fin_menu[3], 1'b0, ~status[101], fin_menu[0]} :
+	.status_menumask     (is_mk ? {mk_bare, fin_menu[14:7], ~is_umk3, cfg_te, cfg_plus, fin_menu[3], 1'b0, ~status[101], cfg_noext | cfg_noejb} :
 	                              {3'b111, cfg_nocheat, ~dif_have, ~(is_hangtime | is_openice), ~(is_openice | is_rampage), ~is_wwf, ~is_openice,
 	                               1'b1, is_hangtime, is_wwf | is_hangtime, ~is_hangtime, 1'b1, ~status[101], 1'b1}),
 
@@ -487,12 +509,12 @@ always @(posedge clk_sys) begin
 end
 
 wire ram_clearing;
-reg  [7:0] opt_rst = 8'd0;          // reset after the cut-content option changes
 // the core's reset, registered: its sources (a 26-bit count among them) and
 // its fan-out into every block then each get a clock of their own; this
 // also takes the framework's RESET into clk_sys
+reg  no_room = 1'b0;                // Build 102: the set needs more SDRAM than the module has (see below)
 wire reset_in = RESET | status[0] | buttons[1] | rom_download | ~rom_loaded | (boot_hold != 26'd0) | ram_clearing |
-                (opt_rst != 8'd0);
+                no_room;
 reg  reset = 1'b1;
 always @(posedge clk_sys) reset <= reset_in;
 
@@ -588,6 +610,13 @@ reg         cfg_plus;                // UMK3 Plus (MRA config byte 15 bit 3): th
                                      // Ultimate Kombat Kodes are its own three, and there is no Cheats item (menu mask bit 4)
 reg         cfg_nocheat;             // the MRA has no <cheats> (MRA config byte 15 bit 4: UMK3 Plus, WWF proto 2.01): no Cheats line
                                      // (menu mask bit 12 on the games that are not MK3 / UMK3; on those only Plus has none)
+reg         cfg_te;                  // Build 98, UMK3 (byte 15 bit 5): six VS kodes have Tournament Edition 2.0.042's numbers
+                                     // (the kode player enters them; menu mask bit 5 shows their lines)
+reg         cfg_noukk;               // Build 98, UMK3 (byte 15 bit 6): the game never shows the Ultimate Kombat Kode screen
+                                     // (the HBMAME hacks Juggernauts, Tournament Edition, WaveNet): those kodes are refused
+reg         cfg_noejb;               // Build 98, MK3 / UMK3 (byte 15 bit 7): the EJB menu's button code is not in the program
+wire        mk_bare = cfg_noukk | (cfg_nocheat & ~cfg_plus);   // Build 113: no cheats, no UKK screen (menu mask bit 15)
+                                     // (UMK3 WaveNet): Open EJB Menu says so (message 18) instead of entering it
 reg  [18:0] cfg_at_a0, cfg_at_a1;    // the attract sound's lowering: its two words in the program ROM (MK3, UMK3, Open Ice)
 reg  [15:0] cfg_at_w0, cfg_at_w1;    // ... and the words they become (0: no unit)
 reg  [75:0] cfg_dif_a;               // Fixed AI Difficulty (Open Ice, WWF, the Hangtimes): four call sites in the program ROM, 19 bits each (0: none)
@@ -595,6 +624,15 @@ reg  [18:0] cfg_st_a;                // Stage Order: Random (MK3, UMK3): the sta
 reg         cfg_st_kind;             // its kind (byte 30 bit 7: 0 MOVE @stage,Rd, 1 a one-word load)
 reg   [4:0] cfg_st_reg;              // its register (byte 31)
 reg   [7:0] cfg_rd [0:5];            // Build 89 (MK3, UMK3): config bytes 1056-1061, the fighters' dizzy and stance loops
+reg   [7:0] cfg_bg [0:5];            // Build 102: config bytes 1064-1069 (sets bigger than 32 MB, see below)
+reg   [7:0] cfg_pr [0:3];            // Build 114: config bytes 1070-1073 (the palette ring's pointers, see below)
+reg  [17:0] cfg_ring;                // Build 114: main RAM word of the first palette ring pointer word
+reg  [12:0] cfg_prog_lo;             // ... a 2 MB program's lower MB in SDRAM, 8 KB units (0: a 1 MB program)
+reg  [12:0] cfg_snd_hi;              // ... the sound ROMs U6-U9 in SDRAM, 8 KB units (0: U2-U5 only)
+reg         cfg_noext;               // ... MK3 / UMK3 family: the core's extras are not on this set yet (Build 105: their OSD lines
+                                     // hide, menu mask bit 0; Fixed AI Difficulty and Attract Sound go by their own bytes)
+reg         cfg_mlt;                 // ... Build 110, UMK3 family: the set's own Move List, Mortal Kombat Trilogy's (byte 1068
+                                     // bit 1: pages 92-126 over logo 6, tools/move_list.py; Build 112: or bit 0)
 reg  [18:0] cfg_rd_diz, cfg_rd_stn;  // ... as word indexes in the program ROM (0: none; tools/finish_ready.py)
 
 // the direct finisher sites (config bytes 32 on): the low 16 bits of a
@@ -625,6 +663,16 @@ always @(posedge clk_sys) begin
 		cfg_rd[3] <= 8'd0;
 		cfg_rd[4] <= 8'd0;
 		cfg_rd[5] <= 8'd0;
+		cfg_bg[0] <= 8'd0;
+		cfg_bg[1] <= 8'd0;
+		cfg_bg[2] <= 8'd0;
+		cfg_bg[3] <= 8'd0;
+		cfg_bg[4] <= 8'd0;
+		cfg_bg[5] <= 8'd0;
+		cfg_pr[0] <= 8'd0;
+		cfg_pr[1] <= 8'd0;
+		cfg_pr[2] <= 8'd0;
+		cfg_pr[3] <= 8'd0;
 		cfg[10] <= 8'd0;
 		cfg[11] <= 8'd0;
 		cfg[12] <= 8'd0;
@@ -666,6 +714,14 @@ always @(posedge clk_sys) begin
 		cfg_rd[ioctl_addr[2:0]]        <= ioctl_dout[7:0];
 		cfg_rd[ioctl_addr[2:0] + 3'd1] <= ioctl_dout[15:8];
 	end
+	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr >= 27'd1064 && ioctl_addr < 27'd1070) begin
+		cfg_bg[ioctl_addr[2:0]]        <= ioctl_dout[7:0];
+		cfg_bg[ioctl_addr[2:0] + 3'd1] <= ioctl_dout[15:8];
+	end
+	if (ioctl_wr && ioctl_index == 16'd1 && ioctl_addr >= 27'd1070 && ioctl_addr < 27'd1074) begin
+		cfg_pr[ioctl_addr[1:0] - 2'd2]        <= ioctl_dout[7:0];    // 1070: index 0 (1070 = 2 mod 4)
+		cfg_pr[ioctl_addr[1:0] - 2'd2 + 2'd1] <= ioctl_dout[15:8];
+	end
 
 	game_id   <= cfg[0][2:0];
 	gfx_slots <= {cfg[8], cfg[7], cfg[6], cfg[5], cfg[4], cfg[3], cfg[2], cfg[1]};
@@ -681,6 +737,9 @@ always @(posedge clk_sys) begin
 	cfg_plus_d  <= cfg_plus;
 	plus_clr    <= cfg_plus & ~cfg_plus_d;
 	cfg_nocheat <= cfg[15][4];
+	cfg_te      <= cfg[0][2:0] == G_UMK3 && cfg[15][5];
+	cfg_noukk   <= cfg[0][2:0] == G_UMK3 && cfg[15][6];
+	cfg_noejb   <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) && cfg[15][7];
 	// config bytes 18-27: two units of five bytes, the word's index in the
 	// program ROM (three bytes, low first) and the word it becomes (two)
 	cfg_at_a0 <= {cfg[20][2:0], cfg[19], cfg[18]};
@@ -699,9 +758,42 @@ always @(posedge clk_sys) begin
 	cfg_st_reg  <= cfg[31][4:0];
 	cfg_rd_diz  <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg_rd[2][2:0], cfg_rd[1], cfg_rd[0]} : 19'd0;
 	cfg_rd_stn  <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) ? {cfg_rd[5][2:0], cfg_rd[4], cfg_rd[3]} : 19'd0;
+	// Build 102, config bytes 1064-1069 (Mortal Kombat Trilogy, Arcade
+	// Backport: 2 MB program, eight sound ROMs, eight graphics slots; it
+	// needs a 64 MB or 128 MB SDRAM module): 1064-1065 the SDRAM address of
+	// the program's lower MB, 1066-1067 that of sound ROMs U6-U9 (8 KB
+	// units, little endian, 0: none), 1068 bit 0 the core's MK3 / UMK3
+	// extras are not on the set yet (Build 104: but for Fixed AI Difficulty
+	// and Attract Sound, which go by their own bytes; Build 105: the others'
+	// OSD lines hide), 1068 bit 1 (Build 110) the set's Move List is
+	// Mortal Kombat Trilogy's own, 1069 0. Its graphics slots 8-15 in the
+	// slot bytes are in the SDRAM's second 32 MB (rtl/midway_wunit.sv).
+	cfg_prog_lo <= {cfg_bg[1][4:0], cfg_bg[0]};
+	cfg_snd_hi  <= {cfg_bg[3][4:0], cfg_bg[2]};
+	cfg_noext   <= (cfg[0][2:0] == G_MK3 || cfg[0][2:0] == G_UMK3) && cfg_bg[4][0];
+	// Build 112: bit 0 alone counts too (Mortal Kombat Trilogy is the only
+	// set with it, and its MRAs from Builds 102-109 have 01, not 03)
+	cfg_mlt     <= (cfg[0][2:0] == G_UMK3) && (cfg_bg[4][1] || cfg_bg[4][0]);
+	// Build 114, config bytes 1070-1072 (UMK3 family): the main RAM word of the
+	// palette ring's first pointer word, little endian (tools/pal_ring.py), where
+	// the board charges MAME's palette-ring penalty (four words from it); 0, or
+	// absent: MAME's place, 06A06h (UMK3 and its hacks but WaveNet), 1073 0
+	cfg_ring    <= ({cfg_pr[2][1:0], cfg_pr[1], cfg_pr[0]} == 18'd0) ? 18'h06A06 : {cfg_pr[2][1:0], cfg_pr[1], cfg_pr[0]};
 end
 
-reg  [24:1] sd_wr_addr;
+// Build 102: a set with data above 32 MB (config bytes 1064-1067) on a
+// module Main_MiSTer reports as 32 MB: the upper data went over the lower
+// (a 32 MB chip ignores column bit 9), so the board stays in reset (a black
+// screen) and the OSD says why (message 20) once the download is done. An
+// unknown size (bit 15 clear) lets it run.
+reg room_d;
+always @(posedge clk_sys) begin
+	no_room       <= (cfg_prog_lo != 13'd0 || cfg_snd_hi != 13'd0) && sdram_sz[15] && sdram_sz[1:0] == 2'd1;
+	room_d        <= no_room & rom_loaded;
+	room_info_req <= no_room & rom_loaded & ~room_d;
+end
+
+reg  [25:1] sd_wr_addr;
 reg  [15:0] sd_wr_data;
 reg         sd_wr_req;
 wire        sd_wr_ack;
@@ -724,7 +816,7 @@ always @(posedge clk_sys) begin
 	end
 
 	if (ioctl_wr && rom_download) begin
-		sd_wr_addr <= ioctl_addr[24:1];
+		sd_wr_addr <= ioctl_addr[25:1];
 		sd_wr_data <= ioctl_dout;
 		sd_wr_req  <= ~sd_wr_req;
 		ioctl_wait <= 1'b1;
@@ -732,7 +824,7 @@ always @(posedge clk_sys) begin
 	else if (sd_wr_req == sd_wr_ack) begin
 		ioctl_wait <= 1'b0;
 		if (ram_clr && !rom_was_dl) begin
-			sd_wr_addr <= {6'b111111, ram_clr_a};          // 0x1F80000 + word * 2
+			sd_wr_addr <= {7'b0111111, ram_clr_a};         // 0x1F80000 + word * 2
 			sd_wr_data <= 16'h0000;
 			sd_wr_req  <= ~sd_wr_req;
 			ram_clr_a  <= ram_clr_a + 18'd1;
@@ -879,7 +971,8 @@ always @(posedge clk_sys) begin
 end
 
 // the Move List and Secret Code List windows (see Video) hold the game too
-wire movelist_on = is_mk && status[117];  // OSD Move List: Off / On
+wire movelist_on = is_mk && (!cfg_noext || cfg_mlt) && status[117];  // OSD Move List: Off / On (Build 102: not on a set without
+                                                                     // the extras; Build 110: but on Mortal Kombat Trilogy, its own list)
 
 // OSD Fixed AI Difficulty (MK3 / UMK3; status bits 116-113: Off, 0 to 9): the
 // board stores the chosen level in the game's CPU level word (config bytes
@@ -1022,8 +1115,8 @@ always @(posedge clk_sys)
 // Wolf Unit board
 //////////////////////////////////////////////////////////////////
 
-wire [24:1] cpu_sd_addr;
-wire [24:3] dma_sd_addr, snd_sd_addr;
+wire [25:1] cpu_sd_addr;
+wire [25:3] dma_sd_addr, snd_sd_addr;
 wire        cpu_sd_req, dma_sd_req, snd_sd_req;
 wire        cpu_sd_ack, dma_sd_ack, snd_sd_ack, sp_sd_ack;
 wire [63:0] cpu_sd_data, dma_sd_data, snd_sd_data;
@@ -1081,23 +1174,29 @@ end
 // closes), enter the game's own button code for its hidden menu
 // (rtl/wunit_macro.sv lists the codes); the buttons are pressed on IN0 on
 // top of the controls. They share status bit 16; only the game's own line
-// is shown.
+// is shown. Build 98: on a game whose program has no EJB menu code (MRA
+// config byte 15 bit 7: the HBMAME hack UMK3 WaveNet points the attract
+// mode's check at other data) the trigger shows message 18 instead.
 //
-// "Spear Voice Fix" (UMK3, Secret Menu page; its lines are the
-// option and a two-line note, the OSD being 32 characters wide) runs the
-// patched copy of the program ROM the MRA loads after the graphics:
-// Scorpion's "Get over here!" and "Come here!" keep their sound channel when
-// the spear's blood sounds come (the game gave them the lowest priority, so
-// the hit cut them off after 12 frames); the same copy gives the EJB menu
-// back the CHARACTER ENDINGS item that MK3 had and UMK3 left out of its menu
-// (its code is still in the ROM), and an ending shows the story as well as
-// the cast roll. The copy is chosen at reset; changing the option resets the
-// game. (tools/cut_content.py)
+// The Spear Voice Fix (UMK3) runs the patched copy of the program ROM the
+// MRA loads after the graphics: Scorpion's "Get over here!" and "Come
+// here!" keep their sound channel when the spear's blood sounds come (the
+// game gave them the lowest priority, so the hit cut them off after 12
+// frames); the same copy gives the EJB menu back the CHARACTER ENDINGS item
+// that MK3 had and UMK3 left out of its menu (its code is still in the ROM),
+// and an ending shows the story as well as the cast roll.
+// (tools/cut_content.py) Build 108: Mortal Kombat Trilogy's MRA loads a copy
+// of its program's top MB with the voice patch only (no EJB menu on that
+// set), under main RAM after the lower MB; the lower MB (prog_lo) is the
+// same either way. (tools/trilogy.py) Build 112: no longer an OSD option
+// (it was status bit 17, Off by default, on Sound Options): a set whose MRA
+// brings a copy (config bytes 10-11: UMK3 rev 1.0-1.2, Juggernauts,
+// Tournament Edition, whose copy has the Character Endings only, and
+// Mortal Kombat Trilogy) always runs it; the others (Plus, WaveNet) run
+// their program as it is.
 //////////////////////////////////////////////////////////////////
 
-reg         prog_alt;                // running the patched program copy
-wire        st_alt = status[17] & ~cfg_plus;   // the Scorpion fix option (not on Plus: its bit is a VS kode's button)
-reg         opt_d;
+reg         prog_alt;                // running the patched program copy (Build 112: whenever the MRA brings one)
 reg         code_d;
 wire [15:0] macro_press;
 
@@ -1110,14 +1209,12 @@ always @(posedge clk_sys) begin
 	alt_present <= (cfg_alt != 16'd0);
 
 	if (reset)
-		prog_alt <= st_alt & alt_present;
+		prog_alt <= alt_present;
 
-	opt_d  <= st_alt;
 	code_d <= status[16];
-	if (alt_present && (st_alt != opt_d))
-		opt_rst <= 8'hFF;
-	else if (opt_rst != 8'd0)
-		opt_rst <= opt_rst - 8'd1;
+	// Build 98: a game whose program has no EJB menu code (UMK3 WaveNet)
+	// gets message 18 for Open EJB Menu, and no buttons
+	ejb_info_req <= is_mk && cfg_noejb && !cfg_noext && status[16] && !code_d;
 end
 
 wunit_macro macro
@@ -1125,7 +1222,7 @@ wunit_macro macro
 	.clk    (clk_sys),
 	.reset  (reset),
 	.start  (status[16] & ~code_d),
-	.code   (is_mk ? 2'd1 : is_hangtime ? 2'd2 : 2'd0),
+	.code   (is_mk ? ((cfg_noejb | cfg_noext) ? 2'd0 : 2'd1) : is_hangtime ? 2'd2 : 2'd0),
 	.frame  (osd_frame),
 	.press  (macro_press),
 	.busy   ()
@@ -1155,7 +1252,8 @@ wunit_macro macro
 // PLUS_BITS): 15, 109-112 (Open Ice's Secret Code List uses 110 on its own game),
 // 119-126 (the DIP lines Plus does not have: Counters, Coinage, Coinage Source,
 // Bill Validator, which the game gets MAME's defaults for, see DSW), 93, 17 (the
-// Scorpion fix, a stock UMK3 option: see st_alt) and 73 (MK3's Smoke kode). They
+// Spear Voice Fix's option until Build 112, which nothing else reads now) and 73
+// (MK3's Smoke kode). They
 // count only on a Plus set, and a Plus set clears them once when it loads
 // (PLUS_VS_MASK), as an older build saved DIP values there. A kode is entered by
 // the player (rtl/wunit_kodes.sv) at the next screen that takes it: the VS screen
@@ -1200,12 +1298,14 @@ wunit_kodes kodes
 (
 	.clk       (clk_sys),
 	.reset     (reset),
-	.sel       (kode_sel & is_mk),
+	.sel       (kode_sel & is_mk & ~cfg_noext),
 	.sel_idx   (kode_idx),
 	.clr       (kode_clr & is_mk),
 	.state_wr  (kstate_wr & is_mk),     // (Build 94: WWF's and the Hangtimes' state is Fixed AI Difficulty's only)
 	.state_val (kstate_val),
 	.plus      (cfg_plus),
+	.te        (cfg_te),
+	.noukk     (cfg_noukk),
 	.frame     (osd_frame),
 	.press0    (kode_press0),
 	.press1    (kode_press1),
@@ -1261,12 +1361,22 @@ always @(posedge clk_sys) begin
 	fin_clr   <= status[91] & ~fin_clr_d;
 end
 
+// Build 102 said so (message 19) when one of the MK3 / UMK3 extras was
+// picked on a set the core has none of them for yet (Mortal Kombat Trilogy,
+// MRA config byte 1068 bit 0); Build 105 hides their OSD lines instead (menu
+// mask bit 0, above). The extras stay off there all the same (cfg_noext in
+// the kode and finishing move players' selects, Open EJB Menu), whatever a
+// saved setting holds. Fixed AI Difficulty and Attract Sound work on it
+// (Build 104), Spear Voice Fix (Build 108: its MRA loads a patched copy of
+// the program's top MB, the voice patch only) and the Move List (Build 110:
+// its own pages, config byte 1068 bit 1, cfg_mlt).
+
 wunit_finish finish
 (
 	.clk       (clk_sys),
 	.reset     (reset),
 	.opt       (is_mk ? status[72:68] : 5'd0),     // (the other games' Fixed AI Difficulty is on the same bits)
-	.sel       (fin_sel & is_mk),
+	.sel       (fin_sel & is_mk & ~cfg_noext),
 	.sel_slot  (fin_slot),
 	.clr       (fin_clr & is_mk),
 	.table_id  (cfg_fin),
@@ -1311,7 +1421,9 @@ midway_wunit board
 	.year           (cfg_year),
 	.io_remap       (cfg_io_remap),
 	.pal_ring       (cfg_pal_ring),
-	.prog_base      (prog_alt ? cfg_alt[11:0] : 12'd0),
+	.ring_wa        (cfg_ring),
+	.prog_base      (prog_alt ? cfg_alt[12:0] : 13'd0),
+	.prog_lo        (cfg_prog_lo),
 	.pt_en          (fin_pt_en),
 	.pt_wa          (fin_pt_wa),
 	.lvl_on         (lvl_on),
@@ -1434,6 +1546,7 @@ dcs_audio sound
 	.control       (snd_ctrl),
 
 	.rom_addr      (snd_sd_addr),
+	.rom_hi        (cfg_snd_hi),
 	.rom_req       (snd_sd_req),
 	.rom_ack       (snd_sd_ack),
 	.rom_data      (snd_sd_data),
@@ -1496,7 +1609,7 @@ sdram sdram
 	.ch2_ack     (dma_sd_ack),
 	.ch2_dout    (dma_sd_data),
 
-	.ch3_addr    (22'd0),
+	.ch3_addr    (23'd0),
 	.ch3_req     (sp_sd_ack),
 	.ch3_ack     (sp_sd_ack),
 	.ch3_dout    (),
@@ -1521,7 +1634,9 @@ sdram sdram
 // the game's fighters in the OSD's alphabetical order. Pages
 // (tools/move_list.py, in the same order): UMK3 0-22, MK3 rev
 // 2.x 23-37, MK3 rev 1.x 38-52 (the MRA's finishing moves table), UMK3 Plus
-// 67-91 (its own list: 25 fighters; the MRA's config byte 15 bit 3). OSD
+// 67-91 (its own list: 25 fighters; the MRA's config byte 15 bit 3),
+// Mortal Kombat Trilogy 92-126 (Build 110: its own list, 35 pages over its
+// title screen, logo 6; config byte 1068 bit 1). OSD
 // "Secret Code List" (Off / On: bit 92 on the Hangtimes, bit 110 on Open
 // Ice) shows the Hangtimes' lists the same way, over the game's logo, and
 // left and right turn its pages (the same wunit_mlnav): page 1 the secret
@@ -1532,24 +1647,24 @@ sdram sdram
 // 62-66. The window stays up until the option is turned Off again. The
 // picture passes unchanged otherwise.
 
-wire [4:0] ml_idx;                        // the fighter shown (0 .. 22 UMK3, 0 .. 24 Plus, 0 .. 14 MK3) or the page of the Secret Code List (0 .. 1 Hangtimes, 0 .. 4 Open Ice)
+wire [5:0] ml_idx;                        // the fighter shown (0 .. 22 UMK3, 0 .. 24 Plus, 0 .. 14 MK3, 0 .. 34 Trilogy) or the page of the Secret Code List (0 .. 1 Hangtimes, 0 .. 4 Open Ice)
 wunit_mlnav mlnav
 (
 	.clk    (clk_sys),
 	.active (movelist_on | secrets_on),
-	.count  (is_openice ? 5'd5 : is_hangtime ? 5'd2 : is_umk3 ? (cfg_plus ? 5'd25 : 5'd23) : 5'd15),
+	.count  (is_openice ? 6'd5 : is_hangtime ? 6'd2 : is_umk3 ? (cfg_mlt ? 6'd35 : cfg_plus ? 6'd25 : 6'd23) : 6'd15),
 	.left   (joy0[1] | joy1[1]),
 	.right  (joy0[0] | joy1[0]),
 	.idx    (ml_idx)
 );
 
-wire [6:0] ml_page = is_openice  ? 7'd62 + {2'b00, ml_idx} :
-                     is_hangtime ? (cfg_ht == 3'd0 ? 7'd61 : 7'd51 + {3'b000, cfg_ht, 1'b0} + {2'b00, ml_idx}) :
-                     (is_umk3 ? (cfg_plus ? 7'd67 : 7'd0) : cfg_fin == 2'd2 ? 7'd38 : 7'd23) + {2'b00, ml_idx};
+wire [6:0] ml_page = is_openice  ? 7'd62 + {1'b0, ml_idx} :
+                     is_hangtime ? (cfg_ht == 3'd0 ? 7'd61 : 7'd51 + {3'b000, cfg_ht, 1'b0} + {1'b0, ml_idx}) :
+                     (is_umk3 ? (cfg_mlt ? 7'd92 : cfg_plus ? 7'd67 : 7'd0) : cfg_fin == 2'd2 ? 7'd38 : 7'd23) + {1'b0, ml_idx};
 // behind the text the game's logo (tools/movelist_logo.py: 1 MK3, 2 UMK3,
-// 3 Open Ice, 4 NBA Hangtime, 5 Maximum Hangtime), the dimmed game when
-// the Hangtime MRA names no variant
-wire [2:0] ml_logo = movelist_on ? (is_umk3 ? 3'd2 : 3'd1) :
+// 3 Open Ice, 4 NBA Hangtime, 5 Maximum Hangtime, 6 Mortal Kombat Trilogy),
+// the dimmed game when the Hangtime MRA names no variant
+wire [2:0] ml_logo = movelist_on ? (cfg_mlt ? 3'd6 : is_umk3 ? 3'd2 : 3'd1) :
                      is_openice  ? 3'd3 :
                      is_hangtime ? (cfg_ht == 3'd0 ? 3'd0 : cfg_ht == 3'd1 ? 3'd4 : 3'd5) : 3'd0;
 wire [7:0] ml_r, ml_g, ml_b;
