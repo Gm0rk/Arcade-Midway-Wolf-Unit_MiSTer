@@ -17,7 +17,10 @@
 //    a kode picked after a Clear is entered normally; an Ultimate Kombat
 //    Kode is cleared the same way, and Clear is cleared by nothing else;
 //    a Plus VS kode (index 51 + n) is cleared too;
-//    Clear and a pick on the same clock: the Clear wins (nothing waits).
+//    Clear and a pick on the same clock: the Clear wins (nothing waits);
+//    Build 98: with te the six kodes UMK3 Tournament Edition moved are
+//    entered with its numbers (the others as before), with noukk an Ultimate
+//    Kombat Kode is refused (message 17) and a waiting VS kode stays.
 //
 //  Copyright (C) 2026 Gm0rk - GPL-3.0-or-later
 // ============================================================================
@@ -86,11 +89,34 @@ static void check_infos(const char *what, int n, int a = -1, int b = -1)
 
 static void reset()
 {
-	t->reset = 1; t->sel = 0; t->clr = 0; t->frame = 0; t->state_wr = 0; t->plus = 0;
+	t->reset = 1; t->sel = 0; t->clr = 0; t->frame = 0; t->state_wr = 0; t->plus = 0; t->te = 0; t->noukk = 0;
 	for (int i = 0; i < 4; i++) clk();
 	t->reset = 0;
 	for (int i = 0; i < 4; i++) clk();
 	forget();
+}
+
+// a VS kode picked and entered on a VS screen: its six digits as the presses
+// give them (rising edges of each digit's button: P1 Low Punch, Block, Low
+// Kick, P2 the same; MAME's ports), as a number
+static long entered_digits(int idx)
+{
+	static const int port[6] = {1, 0, 1, 1, 0, 1};
+	static const int bit[6] = {0x0001, 0x0020, 0x0002, 0x0010, 0x2000, 0x0020};
+	int count[6] = {0}, prev[6] = {0};
+	pulse(1, idx, 0);
+	state(9);
+	for (int f = 0; f < 120 * 16; f++) {
+		if (f % 16 == 0) { t->frame = 1; clk(); t->frame = 0; } else clk();
+		for (int d = 0; d < 6; d++) {
+			int on = ((port[d] ? t->press1 : t->press0) & bit[d]) != 0;
+			if (on && !prev[d]) count[d]++;
+			prev[d] = on;
+		}
+	}
+	long v = 0;
+	for (int d = 0; d < 6; d++) v = v * 10 + count[d];
+	return v;
 }
 
 int main(int argc, char **argv)
@@ -206,6 +232,45 @@ int main(int argc, char **argv)
 	forget();
 	pulse(0, 0, 1);
 	check_infos("clear twice", 1, 16);
+
+	// Build 98: UMK3 Tournament Edition's numbers (te) for the six kodes it
+	// moved, the others as before; with te off the stock numbers
+	struct { int te, idx; const char *want; } tk[] = {
+		{0, 5, "460460"}, {1, 5, "411411"}, {1, 7, "303000"}, {1, 8, "000303"},
+		{1, 42, "101000"}, {1, 43, "000101"}, {1, 45, "100001"}, {1, 0, "100100"},
+		{1, 44, "448844"}, {0, 45, "122221"} };
+	for (auto &c : tk) {
+		reset();
+		t->te = c.te;
+		char what[64];
+		snprintf(what, sizeof what, "te %d kode %d enters %s", c.te, c.idx, c.want);
+		check(what, entered_digits(c.idx), atol(c.want));
+		t->te = 0;
+	}
+
+	// Build 98: noukk (a game with no Ultimate Kombat Kode screen): an
+	// Ultimate Kombat Kode is refused with message 17 and nothing waits or is
+	// pressed; a VS kode is entered as before; a VS kode already waiting
+	// stays
+	reset();
+	t->noukk = 1;
+	pulse(1, 47, 0);
+	check_infos("noukk: Mileena refused", 1, 17);
+	check("noukk: nothing waits", t->busy, 0);
+	state(0x13);
+	run_frames(500);
+	check("noukk: nothing pressed on the screen", presses, 0);
+	reset();
+	t->noukk = 1;
+	check("noukk: a VS kode is still entered", entered_digits(0), 100100);
+	reset();
+	t->noukk = 1;
+	pulse(1, 0, 0);
+	forget();
+	pulse(1, 48, 0);
+	check_infos("noukk: Ermac refused", 1, 17);
+	check("noukk: the VS kode still waits", t->busy, 1);
+	t->noukk = 0;
 
 	printf("%s: %ld checks, %ld failed\n", fails ? "FAIL" : "PASS", checks, fails);
 	delete t;
