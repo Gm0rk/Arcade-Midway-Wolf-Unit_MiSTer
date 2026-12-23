@@ -58,6 +58,27 @@ MAME_NAMES entry is None), found in the games' code and checked in MAME 0.289 on
 
 The MAME runs (scripts in the session, not in the repository) held each RAM word with a read
 tap that returns 0001 and wrote the ROM words from frame 300, which is what the units do.
+
+Build 104 gave Mortal Kombat Trilogy (Arcade Backport, RC1), Steve Gordon's hack of UMK3 (no
+MAME cheat file; tools/trilogy.py), the UMK3 rev 1.2 cheats that fit it, found by comparing its
+2 MB program (from FF000000h) with rev 1.2's:
+  - RAM: every word the cheats use is referred to by the same instructions in both programs (the
+    hack adds two more references to the Friendship / Babality word and one to the powerbars
+    word, in its own code); the Fixed AI Difficulty run (tools/ai_level.py --mame) plays the
+    hack with UMK3's player blocks (energy at 60A6h and 6161h). In HBMAME, P1 Infinite Energy
+    kept the idle player alive 2000 frames into the first fight (without it the round was lost).
+  - ROM: each unit's word and the 25 or so instructions around it are the same in both
+    programs (jumps and calls to other places aside), at new addresses in the program's top MB
+    (where the units reach). In HBMAME, Infinite Time held the round timer at 99 for 2000 frames
+    (without it 93 went down to 39).
+  Left out: Enable Mileena / Ermac / Classic Sub-Zero and Hiddens on Char Select (the hack's
+  select screen is its own and shows its whole roster with those words at 0), Play as Human
+  Smoke (that roster's Smokes were not looked into), Hit Anywhere (its code is not in the hack).
+
+Build 117, its RC2 (mk3trlgy_rc2: a table's key, the set's name in the MRA is mk3trlgy): the
+same 19. Every RAM word has RC1's references in RC2's program (P1's and P2's energy words one
+more each); each ROM word was found by the 49 words around it (32 to 47 the same, the next best
+place 19 at most) and holds the same instruction. Four of the eight ROM words moved.
 """
 
 CHEATS = {
@@ -173,6 +194,51 @@ CHEATS = {
 		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
 		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
 		('Play as Human Smoke', [(0xFF82761, 0x494A, 0xFFFF, 0, 0x480A)]),
+		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
+	],
+	# Build 104: Mortal Kombat Trilogy (Arcade Backport, RC1), Steve Gordon's hack of UMK3 (tools/trilogy.py;
+	# no MAME cheat file): UMK3 rev 1.2's cheats that fit it, see the note above
+	'mk3trlgy': [
+		('Always Krispy! Easter Egg', [(0xFFAF973, 0x0300, 0xFFFF, 0, 0xCB0A), (0xFFAF987, 0x0300, 0xFFFF, 0, 0xCB0C)]),
+		('Always Play Galaxian', [(0x010622E, 0x0064, 0x00FF, 0, None)]),
+		('Animality Needs No Mercy', [(0x01062B1, 0x0001, 0x00FF, 0, None)]),
+		('Bloody Floors', [(0xFFB2D28, 0x0100, 0xFFFF, 0, 0x000C)]),
+		('Fast Uppercut Recovery', [(0x01062BE, 0x0001, 0x00FF, 0, None)]),
+		('Infinite Fatality Time', [(0xFF81325, 0xC0F2, 0xFFFF, 0, 0x3DCB)]),
+		('Infinite Time', [(0xFF80DD6, 0xC0D7, 0xFFFF, 0, 0x142A), (0xFF80DD7, 0x0300, 0xFFFF, 0, 0xCFD7)]),
+		('No Blocking', [(0x01062B0, 0x0001, 0x00FF, 0, None)]),
+		('No Friend/Babality Limits', [(0x0106249, 0x0000, 0xFFFF, 0, None), (0x010624A, 0x0000, 0xFFFF, 0, None)]),
+		('No Powerbars', [(0x0106212, 0x0000, 0x00FF, 0, None)]),
+		('No Throwing', [(0x01062AE, 0x0001, 0x00FF, 0, None)]),
+		('P1 Drain all Energy Now!', [(0x01060A6, 0x0000, 0x00FF, 1, None)]),
+		('P1 Infinite Energy', [(0x01060A6, 0x00A6, 0x00FF, 0, None)]),
+		('P1 Infinite Turbo', [(0x01060A7, 0x0030, 0x00FF, 0, None)]),
+		('P2 Drain all Energy Now!', [(0x0106161, 0x0000, 0x00FF, 1, None)]),
+		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
+		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
+		('Single Opponent Endurance', [(0xFF809D2, 0xC00B, 0xFFFF, 0, 0xC90B), (0xFF80C2C, 0xC00B, 0xFFFF, 0, 0xC90B)]),
+		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
+	],
+	# Build 117: its RC2 (setname mk3trlgy too): the same cheats, four of the ROM words moved
+	'mk3trlgy_rc2': [
+		('Always Krispy! Easter Egg', [(0xFFAFA22, 0x0300, 0xFFFF, 0, 0xCB0A), (0xFFAFA36, 0x0300, 0xFFFF, 0, 0xCB0C)]),
+		('Always Play Galaxian', [(0x010622E, 0x0064, 0x00FF, 0, None)]),
+		('Animality Needs No Mercy', [(0x01062B1, 0x0001, 0x00FF, 0, None)]),
+		('Bloody Floors', [(0xFFB2DDD, 0x0100, 0xFFFF, 0, 0x000C)]),
+		('Fast Uppercut Recovery', [(0x01062BE, 0x0001, 0x00FF, 0, None)]),
+		('Infinite Fatality Time', [(0xFF8132B, 0xC0F2, 0xFFFF, 0, 0x3DCB)]),
+		('Infinite Time', [(0xFF80DD6, 0xC0D7, 0xFFFF, 0, 0x142A), (0xFF80DD7, 0x0300, 0xFFFF, 0, 0xCFD7)]),
+		('No Blocking', [(0x01062B0, 0x0001, 0x00FF, 0, None)]),
+		('No Friend/Babality Limits', [(0x0106249, 0x0000, 0xFFFF, 0, None), (0x010624A, 0x0000, 0xFFFF, 0, None)]),
+		('No Powerbars', [(0x0106212, 0x0000, 0x00FF, 0, None)]),
+		('No Throwing', [(0x01062AE, 0x0001, 0x00FF, 0, None)]),
+		('P1 Drain all Energy Now!', [(0x01060A6, 0x0000, 0x00FF, 1, None)]),
+		('P1 Infinite Energy', [(0x01060A6, 0x00A6, 0x00FF, 0, None)]),
+		('P1 Infinite Turbo', [(0x01060A7, 0x0030, 0x00FF, 0, None)]),
+		('P2 Drain all Energy Now!', [(0x0106161, 0x0000, 0x00FF, 1, None)]),
+		('P2 Infinite Energy', [(0x0106161, 0x00A6, 0x00FF, 0, None)]),
+		('P2 Infinite Turbo', [(0x0106162, 0x0030, 0x00FF, 0, None)]),
+		('Single Opponent Endurance', [(0xFF809D2, 0xC00B, 0xFFFF, 0, 0xC90B), (0xFF80C2C, 0xC00B, 0xFFFF, 0, 0xC90B)]),
 		('Unlimited Run', [(0x01062BF, 0x0001, 0x00FF, 0, None)]),
 	],
 	'wwfmania': [
@@ -721,6 +787,13 @@ MAME_NAMES = {
 		'Single Opponent Endurance': ('Enable Single Opponent Endurance Matches', None),
 		'Unlimited Run': ('Always have Unlimited Run', 0),
 	},
+	# Build 104: Mortal Kombat Trilogy has no MAME cheat file; its entries are UMK3's (see CHEATS)
+	'mk3trlgy': {n: (None, None) for n in (
+		'Always Krispy! Easter Egg', 'Always Play Galaxian', 'Animality Needs No Mercy', 'Bloody Floors',
+		'Fast Uppercut Recovery', 'Infinite Fatality Time', 'Infinite Time', 'No Blocking',
+		'No Friend/Babality Limits', 'No Powerbars', 'No Throwing', 'P1 Drain all Energy Now!',
+		'P1 Infinite Energy', 'P1 Infinite Turbo', 'P2 Drain all Energy Now!', 'P2 Infinite Energy',
+		'P2 Infinite Turbo', 'Single Opponent Endurance', 'Unlimited Run')},
 	'wwfmania': {
 		'Buddy Mode': ('Buddy Mode', None),
 		'Drain All Energy Now! AI1': ('Drain All Energy Now! AI1', None),
@@ -845,6 +918,8 @@ GAME_OF = {
 	'umk3': 'umk3',
 	'umk3r11': 'umk3',
 	'umk3r10': 'umk3',
+	'mk3trlgy': 'mk3trlgy',     # Build 104 (no MAME cheat file)
+	'mk3trlgy_rc2': 'mk3trlgy', # Build 117
 	'wwfmania': 'wwfmania',
 	'wwfmaniab': 'wwfmania',
 	'wwfmaniac': 'wwfmania',
