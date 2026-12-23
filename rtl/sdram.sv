@@ -26,6 +26,14 @@
 //
 //  Channel priority is fixed: ch0 > ch1 > ch2 > ch3 > write.
 //
+//  Build 102: addresses are 26 bits (64 MB). Bit 25 goes out as column
+//  address bit 9 (A9 in the READ / WRITE command), which a 64 MB chip (the
+//  512 Mbit chips of the 64 MB and 128 MB modules: 10 column bits) decodes
+//  and a 32 MB chip (9 column bits) ignores. Every set but Mortal Kombat
+//  Trilogy (Arcade Backport) keeps all its data under 32 MB, where bit 25 is
+//  0 and the commands are the same as before; Trilogy needs a 64 MB or
+//  128 MB module (on a 32 MB one its upper data reads back as its lower).
+//
 //  Copyright (C) 2015-2019 Sorgelig, 2026 Gm0rk - GPL-3.0-or-later
 //============================================================================
 
@@ -54,12 +62,12 @@ module sdram
 	output            SDRAM_CLK,
 
 	// read channels: toggle req, wait for ack == req, line valid in dout
-	input      [24:3] ch0_addr,    // byte address of an 8-byte line (32 MB)
+	input      [25:3] ch0_addr,    // byte address of an 8-byte line (64 MB)
 	input             ch0_req,
 	output reg        ch0_ack,
 	output reg [63:0] ch0_dout,
 
-	input      [24:1] ch1_addr,    // reads use [24:3]; a write writes the word at [24:1]
+	input      [25:1] ch1_addr,    // reads use [25:3]; a write writes the word at [25:1]
 	input             ch1_req,
 	output reg        ch1_ack,
 	output reg [63:0] ch1_dout,
@@ -67,18 +75,18 @@ module sdram
 	input      [15:0] ch1_din,
 	input       [1:0] ch1_be,
 
-	input      [24:3] ch2_addr,
+	input      [25:3] ch2_addr,
 	input             ch2_req,
 	output reg        ch2_ack,
 	output reg [63:0] ch2_dout,
 
-	input      [24:3] ch3_addr,
+	input      [25:3] ch3_addr,
 	input             ch3_req,
 	output reg        ch3_ack,
 	output reg [63:0] ch3_dout,
 
 	// write channel: one 16-bit word
-	input      [24:1] wr_addr,
+	input      [25:1] wr_addr,
 	input      [15:0] wr_data,
 	input       [1:0] wr_be,
 	input             wr_req,
@@ -227,15 +235,16 @@ always @(posedge clk) begin
 		STATE_RFSH: state <= STATE_IDLE_5;
 
 		STATE_IDLE: begin
-			// word address split: bank = [24:23], row = [22:10], column = [9:1]
-			// (32 MB module); cas_addr carries DQM in [12:11], auto-precharge in [10]
+			// word address split: bank = [24:23], row = [22:10], column = [9:1],
+			// and [25] as column bit 9 (64 MB chips); cas_addr carries DQM in
+			// [12:11], auto-precharge in [10], column bit 9 in [9]
 			if (rfsh_due) begin
 				state         <= STATE_RFSH;
 				command       <= CMD_AUTO_REFRESH;
 				refresh_count <= refresh_count - REFRESH_CYCLES + 1'd1;
 			end
 			else if (ch0_req != ch0_ack && !rd_busy[0]) begin
-				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, 1'b0, ch0_addr, 2'b00};
+				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, ch0_addr, 2'b00};
 				saved_wr <= 1'b0;
 				cur      <= 3'd0;
 				command  <= CMD_ACTIVE;
@@ -243,12 +252,12 @@ always @(posedge clk) begin
 			end
 			else if (ch1_req != ch1_ack && !rd_busy[1]) begin
 				if (ch1_we) begin
-					{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {~ch1_be, 1'b1, 1'b0, ch1_addr};
+					{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {~ch1_be, 1'b1, ch1_addr};
 					saved_data <= ch1_din;
 					saved_wr   <= 1'b1;
 				end
 				else begin
-					{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, 1'b0, ch1_addr[24:3], 2'b00};
+					{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, ch1_addr[25:3], 2'b00};
 					saved_wr   <= 1'b0;
 				end
 				cur      <= 3'd1;
@@ -256,21 +265,21 @@ always @(posedge clk) begin
 				state    <= STATE_WAIT;
 			end
 			else if (ch2_req != ch2_ack && !rd_busy[2]) begin
-				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, 1'b0, ch2_addr, 2'b00};
+				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, ch2_addr, 2'b00};
 				saved_wr <= 1'b0;
 				cur      <= 3'd2;
 				command  <= CMD_ACTIVE;
 				state    <= STATE_WAIT;
 			end
 			else if (ch3_req != ch3_ack && !rd_busy[3]) begin
-				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, 1'b0, ch3_addr, 2'b00};
+				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {2'b00, 1'b1, ch3_addr, 2'b00};
 				saved_wr <= 1'b0;
 				cur      <= 3'd3;
 				command  <= CMD_ACTIVE;
 				state    <= STATE_WAIT;
 			end
 			else if (wr_req != wr_ack) begin
-				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {~wr_be, 1'b1, 1'b0, wr_addr};
+				{cas_addr[12:9], SDRAM_BA, SDRAM_A, cas_addr[8:0]} <= {~wr_be, 1'b1, wr_addr};
 				saved_data <= wr_data;
 				saved_wr   <= 1'b1;
 				cur        <= 3'd4;
