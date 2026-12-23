@@ -36,6 +36,32 @@ Frame numbers line up with MAME's frame notifier (simulator frame n = MAME
 frame n). `altsyncram.sv` is a behavioural model of the one megafunction the
 core instantiates.
 
+Build 102: the SDRAM model is a 64 MB chip (10 column bits; the controller
+sends address bit 25 as column bit 9), so the sets bigger than 32 MB run:
+Mortal Kombat Trilogy (Arcade Backport). Its image and .cfg come from
+`tools/trilogy.py --bench`, whose .cfg also gives `prog_lo` (the 2 MB
+program's lower MB) and `snd_hi` (sound ROMs U6-U9); the reference is a
+HBMAME build with `tools/hbmame_trilogy.patch`:
+
+```
+python3 tools/trilogy.py --zip HBMAMEDIR/umk3.zip --out /tmp/mra --bench simroms
+sim/board/obj_dir/Vsim_top simroms mk3trlgy out 100,300,500,700,900,1100,1300,1400 -press 200:in0:0010:5
+sim/board/run_ref.sh hbmame ROMDIR ref mk3trlgy 100,300,500,700,900,1100,1300,1400 200:IN0:0010:5
+python3 tools/frame_compare.py --scan out ref/mk3trlgy
+```
+
+Build 117: its RC2 is `mk3trlgy_rc2` for the bench (`tools/trilogy.py --zip
+RC2/mk3trlgy.zip --bench simroms`; from Build 123 without the security PIC,
+which the core does not read); the HBMAME build runs it as `mk3trlgy` from a
+zip that has the PIC (the one in the kit's `hbmame` folder).
+
+Build 104: the .cfg also has the set's state variable, CPU level word and
+attract units, so `-level`, `-lvlfile` and `-attract` work on it, and
+`tools/wolf_cheats.py mk3trlgy NAME ...` gives `-cheat` its units.
+
+Build 108: it also gives `alt`, the Spear Voice Fix's patched copy of the
+top MB (0x1E02000), so `-alt` runs it.
+
 When a picture goes wrong in the simulator but not in MAME:
 
 - `-buslog FILE A B` logs the CPU's palette, blitter register, sound latch
@@ -48,11 +74,21 @@ When a picture goes wrong in the simulator but not in MAME:
   (`-debug -debugger none`, `trace FILE,maincpu` from a Lua frame notifier)
 - `-nopalring` leaves out the UMK3 palette-ring penalty, to compare with a
   MAME run under `WU_NO_UMK3_HACK`
+- Build 114: the .cfg's `ring` (from `tools/wunit_roms.py`, `tools/pal_ring.py`)
+  is the main RAM word of the ring's first pointer word, where the board
+  charges the penalty and `-buslog` logs the ring (`ring 0` the out pointer's
+  low word, `ring 2` the in pointer's): 106A06 on UMK3 (absent: the same),
+  10869A on WaveNet; `-ringlog W` logs the ring at word W instead (to see
+  WaveNet's ring with the penalty left at UMK3's place, as up to Build 113)
+- Build 114: `-v57` runs the OSD's 57 Hz frame (277 lines, the CPU and the
+  blitter scaled up to keep the game's speed); the frame numbers still count
+  frames
 
 The OSD's hidden-menu items: `-code F` enters the game's hidden menu code
 from frame F (EJB Menu, Secret Midway Menu), `-alt` runs the patched
-program copy (UMK3's Spear Voice Fix option: the voice fix and the
-EJB Character Endings; `wunit_roms.py` adds the copy to the image and its
+program copy (UMK3's Spear Voice Fix: the voice fix and the
+EJB Character Endings; the core always runs a set's copy from Build 112, the
+bench only with `-alt`; `wunit_roms.py` adds the copy to the image and its
 place to the .cfg). `-kode N@F` picks Kombat Kode N at frame F
 (N is the kode player's index, the order of the OSD's "Kombat Kodes" lines,
 as `tools/kombat_kodes.py --core` lists them); the player waits for its screen
@@ -143,6 +179,20 @@ them on both sides for short runs) and writes the events. `tools/dcs_trace.py
 compare` then checks the simulator's trace instruction by instruction, every
 register included, `dac` the DAC words.
 
+Build 102: `-hi ADDR` gives the image's place of sound ROMs U6-U9 (hex byte
+address; Mortal Kombat Trilogy's image from `tools/trilogy.py --bench` has
+them at 2800000): banks 1024-2047 then come from there, as on the core. The
+bench's image is 64 MB (it was cut to 32 MB). The game first reads U8 for
+command 2AF8 (frame 687 of an attract run); `DCS_INJECT_LIST=150:11000`
+(2AF8 in decimal) sends it at frame 150 so a short exact run covers it:
+
+```
+DCS_INJECT_LIST=150:11000 sim/dcs/run_ref.sh HBMAME ROMDIR mk3trlgy ref/dcs 240 0
+sim/dcs/obj_dir/Vdcs_audio simroms/mk3trlgy.rom ref/dcs/events.txt out/dcs.txt -samples out/dac.txt -hi 2800000 -n LINES
+```
+
+(`LINES`: the line count of `ref/dcs/ref.txt`.)
+
 `-host FILE` plays the host side by time instead, from a MAME run without
 the trace (`dcs_trace.lua` with only `DCS_HOST` and `DCS_DAC`, full speed):
 the way to check minutes of game sound. Commands then reach the DSP at
@@ -230,7 +280,9 @@ moves ending at 68 pixels (`plus_close_q`, `PLUS_HI`), tries a refused move agai
 and enters the Mercy whatever `-wins` says. Build 74: UMK3 Plus's own 8 moves (table 3 in `finishing_moves.py`;
 `plus_only_q` in the vh: the player takes them only with `fd_plus`, and answers them with message 8 in any other
 set) are in the Plus MRA's sites, run with the rest, and the other MRAs are checked to say "no such move" for them
-(72,594 runs for the 8 MRAs).
+(72,594 runs for the 8 MRAs). Build 113: the Juggernauts, Tournament Edition and WaveNet MRAs have the gate
+on too (their moves' conditions are rev 1.2's), so their runs are checked against UMK3's windows (133,980 runs
+for the 11 MK3 / UMK3 MRAs); `check_replay.py` runs them in HBMAME (`umk3j`, `umk3te42`, `umk3wn`).
 
 The distance gate (Build 50): the player refuses a move whose window (the set's
 flag, MRA config byte 15 bit 2; the window from `rtl/wunit_finish_moves.vh`) the
@@ -272,7 +324,8 @@ window, a charge for the winner to have stood), the READY step and the masks (al
 winner's controls once taken, only the buttons while a charge holds its button before
 its READY); the new runs: knocked back, getting over the hit, both, FINISH HIM ending
 while the loser is knocked back, no loops, no site, and a winner out of the window
-walking in during a charge (91,092 runs for the 8 MRAs). `check_replay.py --arm on`
+walking in during a charge (91,092 runs for the 8 MRAs; Build 106: 132,180 for the 11 MRAs that
+have a finishing move table, a set without one, Mortal Kombat Trilogy, is passed over). `check_replay.py --arm on`
 takes the start from the game's own processes too (the harness's `FM_DUMP` has the
 process words). `tools/finishing_moves.py --ready` plays READY in MAME with a player who
 walks (`FM_SCENARIO=r` of the harness, below).
@@ -409,8 +462,8 @@ make -C sim/vmode && sim/vmode/obj_dir/Vyc_vmode
 `tb_movelist.cpp` runs `rtl/wunit_movelist.sv` on its own with the Wolf
 Unit raster (as `crt/`, the board's outputs changing with each dot) and a
 test picture, and writes the picture that goes out to a PPM file
-(`-logo N`: over logo N, 1-5: MK3, UMK3, Open Ice, NBA Hangtime, Maximum
-Hangtime). `check.py` runs it for every page, each over its game's logo
+(`-logo N`: over logo N, 1-6: MK3, UMK3, Open Ice, NBA Hangtime, Maximum
+Hangtime, Mortal Kombat Trilogy's title screen). `check.py` runs it for every page, each over its game's logo
 (the Hangtime page shown without the version's MRA over the dimmed
 picture), and compares each dot with the page as
 `tools/move_list.py` lays it out (the logo from its ROM images or the test
@@ -437,7 +490,11 @@ Ultimate Kombat Kode and a UMK3 Plus VS kode, twice in a row, with a pick on
 the same clock (the Clear wins), and a pick after a Clear that is entered
 normally. The checks fail against each of eight deliberate breakages of the
 Clear branch (no branch, buttons kept, `run` or `armed` kept, the wrong
-message, no message, the pick winning).
+message, no message, the pick winning). Build 98: with `te` the six kodes UMK3
+Tournament Edition moved are entered with its numbers (counted from the
+presses) and the other kodes as before; with `noukk` an Ultimate Kombat Kode
+is refused (message 17, nothing waits or is pressed on its screen) while a VS
+kode is entered, and a VS kode already waiting stays.
 
 ```
 make && ./obj_dir/Vwunit_kodes      # prints PASS or the failed checks
@@ -467,7 +524,7 @@ make sel && ./obj_dir_sel/Vwunit_kodesel      # prints PASS or the failed checks
 `tb_mlnav.cpp` runs `rtl/wunit_mlnav.sv` on its own (a tick of 8 clocks, the
 first repeat 5 ticks after the press, then every 2: the Makefile's
 parameters): presses and the order of the fighters, the wrap at both ends
-(23 and 15 fighters, and the Secret Code List's 2 and 5 pages), left and right together, swapping direction while
+(23 and 15 fighters, and the Secret Code List's 2 and 5 pages; Build 110: Mortal Kombat Trilogy's 35, a 6-bit index), left and right together, swapping direction while
 held, the window down (the fighter or page is kept), a window that comes up on a held
 direction, a shorter list (another game), the steps over a long hold, then 2
 million clocks of random presses against a second model of the rules.
