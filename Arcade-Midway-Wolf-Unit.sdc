@@ -30,8 +30,19 @@ set_multicycle_path -hold  -end 1 -from [get_registers {*|Hq2x:Hq2x|Blend:blende
 # Instead the Fitter alone is given 0.25 ns less on the HDMI clock's setup checks, so it places and routes the
 # scaler for that margin; the Timing Analyzer (quartus_sta: the compile's
 # timing report and tools/timing_paths.tcl) checks the true requirement.
+#
+# clk_sys (96 MHz, 10.42 ns; Build 99): its thinnest paths are all inside the
+# DCS board's ADSP-2105 (rtl/adsp2105: the opcode through the decode to the
+# DAG registers, op -> br, seven logic levels): +0.459 ns in the Production
+# compile of Build 95, -0.046 ns in the Test compile of Build 98, whose RTL
+# changes are elsewhere (the Kombat Kode player and the OSD: only the
+# placement differs). The same way: the Fitter alone is given 0.20 ns less on
+# clk_sys's setup checks; the Timing Analyzer checks the true requirement.
 if {[info exists ::TimeQuestInfo(nameofexecutable)] && [string equal "quartus_fit" $::TimeQuestInfo(nameofexecutable)]} {
 	set_clock_uncertainty -add -setup \
 		-from [get_clocks {pll_hdmi|pll_hdmi_inst|altera_pll_i|*[0].*|divclk}] \
 		-to   [get_clocks {pll_hdmi|pll_hdmi_inst|altera_pll_i|*[0].*|divclk}] 0.250
+	set_clock_uncertainty -add -setup \
+		-from [get_clocks {emu|pll|pll_inst|altera_pll_i|general[0].*|divclk}] \
+		-to   [get_clocks {emu|pll|pll_inst|altera_pll_i|general[0].*|divclk}] 0.200
 }
