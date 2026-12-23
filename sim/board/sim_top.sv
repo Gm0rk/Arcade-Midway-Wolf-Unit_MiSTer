@@ -24,7 +24,11 @@ module sim_top
 	input      [11:0] year,
 	input             io_remap,
 	input             pal_ring,
-	input      [24:13] prog_base,     // patched program copy (0: the original)
+	input      [17:0] ring_wa,       // Build 114: the palette ring's pointer words (main RAM word)
+	input             vtiming,       // Build 114: the OSD's 57 Hz frame (277 lines), bench -v57
+	input      [25:13] prog_base,     // patched program copy (0: the original)
+	input      [25:13] prog_lo,       // Build 102: a 2 MB program's lower MB (0: a 1 MB program)
+	input      [25:13] snd_hi,        // Build 102: sound ROMs U6-U9 (0: U2-U5 only)
 	input             code_start,    // one clock: enter the hidden menu code
 	input       [1:0] code_sel,      // 1 EJB menu, 2 Secret Midway Menu
 	input             kode_sel,      // one clock: pick Kombat Kode kode_idx
@@ -130,9 +134,9 @@ module sim_top
 	output     [15:0] dbg_pk_data
 );
 
-wire [24:1] cpu_sd_addr;
-wire [24:3] dma_sd_addr;
-wire [24:3] snd_sd_addr;
+wire [25:1] cpu_sd_addr;
+wire [25:3] dma_sd_addr;
+wire [25:3] snd_sd_addr;
 wire        cpu_sd_req, dma_sd_req, snd_sd_req, snd_sd_ack, sp_sd_ack;
 wire        cpu_sd_ack, dma_sd_ack;
 wire [63:0] cpu_sd_data, dma_sd_data, snd_sd_data;
@@ -180,6 +184,8 @@ wunit_kodes kodes
 	.sel_idx   (kode_idx),
 	.clr       (kode_clr),
 	.plus      (kode_plus),
+	.te        (1'b0),          // Build 98: UMK3 Tournament Edition's numbers and the no-screen refusal
+	.noukk     (1'b0),          // (MRA config byte 15 bits 5, 6): sim/kodes checks them
 	.state_wr  (kstate_wr),
 	.state_val (kstate_val),
 	.frame     (vid_vb & ~vb_d),
@@ -200,11 +206,15 @@ midway_wunit board
 	.year           (year),
 	.io_remap       (io_remap),
 	.pal_ring       (pal_ring),
+	.ring_wa        (ring_wa),
 	.prog_base      (prog_base),
+	.prog_lo        (prog_lo),
+	.pt_en          (1'b0),          // direct finishers (rtl/wunit_finish.sv): not in this bench
+	.pt_wa          (19'd0),
 	.lvl_on         (lvl_on),
 	.lvl_val        (lvl_val),
 	.lvl_wa         (lvl_wa),
-	.vtiming        (1'b0),
+	.vtiming        (vtiming),
 	.frame_native   (),
 
 	.in0            (in0 & ~macro_press & ~kode_press0),   // active low
@@ -312,6 +322,7 @@ dcs_audio sound
 	.host_q        (snd_rdata),
 	.control       (snd_ctrl),
 	.rom_addr      (snd_sd_addr),
+	.rom_hi        (snd_hi),
 	.rom_req       (snd_sd_req),
 	.rom_ack       (snd_sd_ack),
 	.rom_data      (snd_sd_data),
@@ -363,12 +374,12 @@ sdram sdram
 	.ch2_ack     (dma_sd_ack),
 	.ch2_dout    (dma_sd_data),
 
-	.ch3_addr    (22'd0),
+	.ch3_addr    (23'd0),
 	.ch3_req     (sp_sd_ack),
 	.ch3_ack     (sp_sd_ack),
 	.ch3_dout    (),
 
-	.wr_addr     (24'd0),
+	.wr_addr     (25'd0),
 	.wr_data     (16'd0),
 	.wr_be       (2'b11),
 	.wr_req      (1'b0),
