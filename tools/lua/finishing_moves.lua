@@ -48,7 +48,11 @@
 --
 -- Other settings: FM_UMK3 (1: UMK3's RAM layout, else MK3's), FM_KSTATE (the
 -- state variable's main RAM word, hex), FM_LEAD (frames before a move,
--- default 10).
+-- default 10). Build 98, for UMK3 WaveNet: FM_WAITSEL=1 starts player 2 and
+-- picks once the fighter select is up (its network screen comes first),
+-- FM_HSMOKE=1 makes Human Smoke (22) with the game's own code (Smoke picked,
+-- Back + HP + HK + Run + Block held from the VS screen to the fight), as WaveNet's select
+-- hangs on 22 written into the player block.
 --
 -- Run: wtunit <set> -rompath ROMS -state_directory DIR -video none
 --      -sound none -nothrottle -autoboot_script finishing_moves.lua
@@ -72,6 +76,7 @@ local winner = tonumber(env("FM_WINNER") or "1")
 local edge = tonumber(env("FM_EDGE") or "160")
 local lead = tonumber(env("FM_LEAD") or "10")
 local tag = env("FM_TAG") or "fm"
+local hsmoke = env("FM_HSMOKE") == "1"
 
 local function rd(w) return ram:read_u16(w * 2) end
 local function wr(w, v) ram:write_u16(w * 2, v & 0xFFFF) end
@@ -485,11 +490,23 @@ local function main()
 	push(150, fields[1].HP)
 	for _, f in ipairs({ 400, 430, 460, 490 }) do push(f, coin[0x0001]) end
 	push(550, coin[0x0004])
-	push(700, coin[0x0020])
-	push(760, coin[0x0020])
-	upto(850) set(1, "HP", true) set(2, "HP", true)
-	upto(852) machine:save("sel")
-	upto(855) release_all()
+	if env("FM_WAITSEL") == "1" then
+		-- Build 98, UMK3 WaveNet: its network screen (state 14h) holds the
+		-- fighter select back some 800 frames; player 2 comes in once the
+		-- select (state 4) is up
+		while rd(kst) ~= 4 do wait(1) end
+		local f0 = frame
+		push(f0 + 30, coin[0x0020])
+		upto(f0 + 150) set(1, "HP", true) set(2, "HP", true)
+		upto(f0 + 152) machine:save("sel")
+		upto(f0 + 155) release_all()
+	else
+		push(700, coin[0x0020])
+		push(760, coin[0x0020])
+		upto(850) set(1, "HP", true) set(2, "HP", true)
+		upto(852) machine:save("sel")
+		upto(855) release_all()
+	end
 	local scen = env("FM_SCENARIO")
 	if scen then
 		fought = false                  -- the fighters as FM_P1 / FM_P2 say, until the fight starts
@@ -506,6 +523,7 @@ local function main()
 		-- the move is picked here: the frame after the one the fighters were put down in
 		-- (the dump holds a frame's words as they were when it began)
 		if dump then dump:write(string.format("%d fffff 0\n", frame + 1)) end
+		say(string.format("winner's character %d", rd(pb[w] + 6)))
 		local dist = do_move(w, env("FM_PROG") or "")
 		say("scenario " .. scen .. " " .. (dist or -1) .. " " .. outcome(3 - w))
 		tracing = false
@@ -561,8 +579,23 @@ sub = emu.add_machine_frame_notifier(function()
 	frame = frame + 1
 	if dump then dump_frame(frame) end
 	if not fought then
-		for p = 1, 2 do if pc[p] >= 0 then wr(pb[p] + 6, pc[p]) end end
-		if rd(kst) == 2 then fought = true end
+		local st = rd(kst)
+		for p = 1, 2 do
+			if hsmoke and pc[p] == 22 then
+				-- Build 98, FM_HSMOKE=1 (UMK3 WaveNet: its fighter select hangs
+				-- on 22 written there): Smoke (14) until the VS screen, where
+				-- the game's own code makes him Human Smoke, Back + HP + HK +
+				-- Run + Block held from the VS screen (state 9) until the fight
+				-- (2): the game looks at them as the fight is set up (6, 7)
+				local vs = st == 9 or st == 6 or st == 7
+				if not vs and st ~= 2 then wr(pb[p] + 6, 14) end
+				local back = p == 1 and "L" or "R"
+				for _, k in ipairs({ back, "HP", "HK", "RN", "BL" }) do set(p, k, vs) end
+			elseif pc[p] >= 0 then
+				wr(pb[p] + 6, pc[p])
+			end
+		end
+		if st == 2 then fought = true end
 	end
 	-- the stage all along (MK3 sets its own stage for Smoke)
 	if stage and frame > 855 then wr(stv, stage) end
