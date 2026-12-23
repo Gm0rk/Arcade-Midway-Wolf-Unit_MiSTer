@@ -73,15 +73,18 @@ import openice_secrets as oi  # noqa: E402
 REPO = fm.REPO
 TXT = os.path.join(REPO, "tools", "move_list.txt")
 PLUS_TXT = os.path.join(REPO, "tools", "move_list_plus.txt")
+TRILOGY_TXT = os.path.join(REPO, "tools", "move_list_trilogy.txt")
 OUT = {k: os.path.join(REPO, "rtl", f"wunit_movelist_{k}.hex") for k in ("row", "seg", "text", "font")}
 
 COLS, ROWS = 56, 30
 LEFT, RIGHT = 1, 54                 # the columns text uses
-PAGES = 128                         # row ROM pages (92 used)
+PAGES = 128                         # row ROM pages (127 used)
 HANGTIME_PAGE = 53                  # the Secret Code List window's first page (Hangtimes)
 OPENICE_PAGE = 62                   # Open Ice's first
 PLUS_PAGE = 67                      # UMK3 Plus's first (rtl: ml_page; 25 fighters)
 PLUS_LOGO = 2                       # drawn over UMK3's logo
+TRILOGY_PAGE = 92                   # Mortal Kombat Trilogy's first (Build 110; rtl: ml_page; 35 pages)
+TRILOGY_LOGO = 6                    # drawn over its own title screen
 SEG_SIZE = 4096                     # segment ROM entries
 TEXT_SIZE = 16384                   # text ROM characters
 WHITE, YELLOW, CYAN, GRAY = range(4)
@@ -600,6 +603,137 @@ def plus_audit(path):
     print(f"{same} of {total} inputs are the game's own, as written")
 
 
+# ----------------------------------------------------------------------------
+# Mortal Kombat Trilogy (Arcade Backport): its own list
+# (tools/move_list_trilogy.txt, Build 110)
+# ----------------------------------------------------------------------------
+
+TRILOGY_TITLE = "Mortal Kombat Trilogy"
+# the Mercy is the same for every fighter: (Hold RN), D, D, D, (Release RN),
+# outside sweep, at the end of the third round (the page's rules)
+TRILOGY_MERCY = ("Mercy", "(RN) D D D", "Outside sweep")
+
+
+def trilogy_data():
+    """[(page name, [item])] from move_list_trilogy.txt, in its order. An
+    item: ("move", name, input), ("morph", name, input), ("fin", kind, name,
+    input, where), ("head", text) or ("note", text)"""
+    out = []
+    for line in open(TRILOGY_TXT, encoding="utf-8"):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            out.append((line[1:-1], []))
+            continue
+        items = out[-1][1]
+        if line.startswith("> "):
+            kind, name, inp, where = [x.strip() for x in line[2:].split("|")]
+            if kind not in PLUS_ORDER + ["BR"]:
+                raise SystemExit(f"{TRILOGY_TXT}: {out[-1][0]}: kind {kind!r}")
+            items.append(("fin", kind, name, inp, where))
+        elif line.startswith("! "):
+            items.append(("note", line[2:]))
+        elif line.startswith("= "):
+            items.append(("head", line[2:]))
+        else:
+            morph = line.startswith("- ")
+            name, inp = (line[2:] if morph else line).split("  ", 1)
+            items.append(("morph" if morph else "move", name.strip(), inp.strip()))
+        if any(ord(ch) < 32 or ord(ch) > 126 for ch in line):
+            raise SystemExit(f"{TRILOGY_TXT}: {out[-1][0]}: not ASCII: {line!r}")
+    return out
+
+
+def aligned_rows(items):
+    """(name, input) pairs down two columns, each column's inputs lined up;
+    the widest pairs a row each after them while the columns do not fit"""
+    avail = RIGHT - LEFT + 1
+    items, singles = list(items), []
+    out = []
+    while items:
+        half = (len(items) + 1) // 2
+        cols = [items[:half], items[half:]]
+        nl = max(len(n) for n, _ in cols[0])
+        wl = nl + 1 + max(len(i) for _, i in cols[0])
+        nr = max([len(n) for n, _ in cols[1]] or [0])
+        wr = nr + 1 + max([len(i) for _, i in cols[1]] or [0]) if cols[1] else 0
+        gap = 2 if wl + 2 + wr <= avail else 1 if wl + 1 + wr <= avail else None
+        if gap is not None:
+            for k in range(half):
+                n, i = cols[0][k]
+                segs = [(n.ljust(nl + 1), WHITE), (i, YELLOW)]
+                if k < len(cols[1]):
+                    n2, i2 = cols[1][k]
+                    segs = pad(segs, wl + gap) + [(n2.ljust(nr + 1), WHITE), (i2, YELLOW)]
+                out.append(row(*segs))
+            break
+        widest = max(items, key=lambda m: len(m[0]) + len(m[1]))
+        items.remove(widest)
+        singles.append(widest)
+    if singles:
+        ns = max(len(n) for n, _ in singles)
+        out += [row((n.ljust(ns + 1), WHITE), (i, YELLOW)) for n, i in singles]
+    return out
+
+
+def trilogy_page(fighter):
+    """one page: the name and the game; the special moves (or, on the bosses'
+    page, each boss's under his name; on Shang Tsung's second page his
+    morphs); the finishing moves with the Mercy, the Brutality on a row of
+    its own; the notes; the key. Short of rows, the blank lines go first,
+    then the key's two notation lines"""
+    name, items = fighter
+    body = [(head_row(name.upper(), TRILOGY_TITLE), None), (None, "blank1")]
+    moves = [it for it in items if it[0] == "move"]
+    if moves and items[0][0] == "move":
+        body.append((row(("SPECIAL MOVES", CYAN)), None))
+    nw = max([26] + [len(it[1]) + 2 for it in moves])
+    run = []                                      # morphs, laid out a run at a time
+    for it in items + [("end",)]:
+        if it[0] == "morph":
+            run.append((it[1], it[2]))
+            continue
+        if run:
+            body += [(r, None) for r in aligned_rows(run)]
+            run = []
+        if it[0] == "move":
+            body.append((row((it[1].ljust(nw), WHITE), (it[2], YELLOW)), None))
+        elif it[0] == "head":
+            body.append((row((it[1], CYAN)), None))
+        elif it[0] == "note" and not any(x[0] in ("move", "fin", "morph") for x in items):
+            body.append((row((it[1], WHITE)), None))
+    fins = [it[1:] for it in items if it[0] == "fin"]
+    if fins:
+        fin, br = plus_fin(fins)
+        fin = [TRILOGY_MERCY if f == PLUS_MERCY else f for f in fin]
+        body.append((None, "blank2"))
+        head, mine = plus_columns(fin, f"Trilogy {name}")
+        body += [(head, None)] + [(r, None) for r in mine]
+        if br:
+            body.append((row((br[0] + " ", WHITE), (br[1], YELLOW), ("  " + br[2], WHITE)), None))
+    if any(x[0] in ("move", "fin", "morph") for x in items):
+        notes = [it[1] for it in items if it[0] == "note"]
+        if notes:
+            body.append((None, "blank3"))
+            body += [(row((n, GRAY)), None) for n in notes]
+    foot = [(row(*f), t) for f, t in zip(FOOTER, ("foot0", "foot1", None))]
+    for tag in ("blank1", "blank2", "blank3", "foot0", "foot1"):
+        if len(body) + len(foot) <= ROWS:
+            break
+        body = [it for it in body if it[1] != tag]
+        foot = [it for it in foot if it[1] != tag]
+    if len(body) + len(foot) > ROWS:
+        raise SystemExit(f"Trilogy {name}: {len(body) + len(foot)} rows")
+    return fit([r for r, _ in body] + [None] * (ROWS - len(body) - len(foot)) + [r for r, _ in foot],
+               f"Trilogy {name}")
+
+
+def trilogy_pages():
+    """[(label, rows)] for Mortal Kombat Trilogy's pages"""
+    return [(f"trilogy {f[0]}", trilogy_page(f)) for f in trilogy_data()]
+
+
 def page_logo(k):
     """what page k is drawn over: 0 the dimmed game, else the logo
     (movelist_logo.py: 1 MK3, 2 UMK3, 3 Open Ice, 4 NBA Hangtime, 5 NBA
@@ -616,6 +750,8 @@ def page_logo(k):
         return 3
     if PLUS_PAGE <= k < PLUS_PAGE + len(plus_data()):
         return PLUS_LOGO
+    if TRILOGY_PAGE <= k < TRILOGY_PAGE + len(trilogy_data()):
+        return TRILOGY_LOGO
     return 0
 
 
@@ -640,6 +776,11 @@ def pages():
     if len(out) != PLUS_PAGE:
         raise SystemExit(f"UMK3 Plus's pages start at {len(out)}, not {PLUS_PAGE}")
     out += plus_pages()
+    if len(out) != TRILOGY_PAGE:
+        raise SystemExit(f"Mortal Kombat Trilogy's pages start at {len(out)}, not {TRILOGY_PAGE}")
+    out += trilogy_pages()
+    if len(out) > PAGES:
+        raise SystemExit(f"{len(out)} pages, the row ROM has {PAGES}")
     return out
 
 
