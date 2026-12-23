@@ -23,7 +23,9 @@ Vwunit_finish, frame for frame:
     walks out of the window (-walk) or FINISH HIM ends (-ends: message 4);
     the gate does not apply to a sequence typed for a move without a site, nor
     to a set whose MRA does not say its windows hold (config byte 15 bit 2: the
-    sets measured in MAME and, from Build 72, UMK3 Plus, whose windows
+    sets measured in MAME, from Build 113 the hacks whose move conditions are
+    their parent's (Juggernauts, Tournament Edition, WaveNet) and, from Build
+    72, UMK3 Plus, whose windows
     (finishing_moves.py gate_plus()) are UMK3's with its Close moves ending at
     68 + 9 pixels); UMK3 Plus (config byte 15 bit 3) is also the set that
     tries a refused move again, in the window, and enters the Mercy whether or
@@ -384,6 +386,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for name, fam, cfg in configs(mra_dir):
             if only_sets and name not in only_sets:
+                continue
+            if cfg[14] == 0:
+                # Build 106: a set with no finishing move table (Mortal Kombat Trilogy,
+                # Build 102: its OSD hides the page, and its config is written as a
+                # first part and a repeat): nothing to play
                 continue
             sets += 1
             assert len(cfg) in (1056, 1064), (name, len(cfg))
