@@ -590,8 +590,8 @@ attract mode runs.
 ## ROM hacks (HBMAME)
 
 Four hacks of Ultimate Mortal Kombat 3 have MRAs in `_alternatives`. They
-come from HBMAME's merged `umk3.zip` (289.4 and 289.6 have the same file,
-file for file): it goes in `games/hbmame`.
+come from HBMAME's merged `umk3.zip` (289.8; their ROMs are the same in 289.4
+and 289.6): it goes in `games/hbmame`.
 
 | MRA | Zip in `games/hbmame` | What is different from rev 1.2 |
 |---|---|---|
@@ -689,7 +689,7 @@ holds for both; [RC2](#rc2-build-117) below has what is different.
 | | |
 |---|---|
 | MRA | RC1: `Mortal Kombat Trilogy (Backport, 2026-12-15).mra`; RC2: `Mortal Kombat Trilogy (Backport, 2026-12-20).mra`; both in `_Arcade/_alternatives/_Ultimate Mortal Kombat 3` |
-| Zip | RC1: HBMAME's merged `umk3.zip`, one with RC1 in its `mk3trlgy` folder. It goes in `games/hbmame`. RC2: the hack's own `mk3trlgy.zip`, the one its kit puts in `mister/games/mame`; it goes in `games/mame` (or `games/hbmame`) and needs no other zip (see [RC2](#rc2-build-117)). Both can be there together. With another release's ROMs MiSTer shows "not found" or an md5 mismatch and the game does not start |
+| Zip | RC1: HBMAME 289.8's merged `umk3.zip`, which has RC1 in its `mk3trlgy` folder (289.6 and older do not have the set; HBMAME's source has had RC2 in RC1's place since 289.8, so a later release's zip may not have RC1). It goes in `games/hbmame`. RC2: the hack's own `mk3trlgy.zip`, the one its kit puts in `mister/games/mame`; it goes in `games/hbmame` and needs no other zip (see [RC2](#rc2-build-117)). Both can be there together. With another release's ROMs MiSTer shows "not found" or an md5 mismatch and the game does not start |
 | SDRAM | **A 64 MB or 128 MB module.** The set is 44 MB in the core. On a module Main_MiSTer reports as 32 MB the OSD says "This set needs a 64 MB or 128 MB SDRAM module" and the screen stays black |
 | Controls, DIP switches | UMK3's (the game reads the same inputs and switches) |
 | First start | A new CMOS: the game shows CMOS INVALID / ERRORS DETECTED; any button goes on, as on UMK3 |
