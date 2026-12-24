@@ -52,30 +52,35 @@ listed in [Extra content](docs/Extra-Content.md).
 
 Built with Quartus Prime 17.0.2 Lite for the DE10-Nano (Cyclone V
 5CSEBA6U23I7), timing model Slow 1100 mV 100 C. Timing and resource use are
-from the latest compilation (2026-11-27).
+from the latest compilation (2026-12-23, Build 123's Production compile).
 
 Timing is met on every clock, and on every hold, recovery, removal and minimum
 pulse width check. The margins move a little with every compilation.
 
 | Clock | Frequency | Setup slack |
 |---|---|---|
-| System (core PLL) | 96 MHz | 0.459 ns |
-| HDMI PLL | 148.54 MHz | 0.206 ns |
+| System (core PLL) | 96 MHz | 0.621 ns |
+| HDMI PLL | 148.54 MHz | 0.244 ns |
 
-Every other clock has at least 4.1 ns of setup slack.
+Every other clock has at least 3.0 ns of setup slack.
 
 | Resource | Used |
 |---|---|
-| Logic (ALMs) | 31,033 / 41,910 (74 %) |
-| Block RAM (M10K blocks) | 452 / 553 (82 %) |
+| Logic (ALMs) | 31,160 / 41,910 (74 %) |
+| Block RAM (M10K blocks) | 464 / 553 (84 %) |
 | DSP blocks | 67 / 112 (60 %) |
 
 ## ROMs
 
 ROMs are **not** included in this repository; you need your own dumps of the
 games.  Use **merged** ROM sets (MAME 0.289). Files are found by CRC.  Put the zips in `games/mame`, the MRA files in
-`_Arcade` and the core in `_Arcade/cores`. The Ultimate Mortal Kombat 3 hack, Plus,
-is an HBMAME set (289.4): its zip goes in `games/hbmame`.
+`_Arcade` and the core in `_Arcade/cores`. The Ultimate Mortal Kombat 3 hacks (Plus,
+Juggernauts, Tournament Edition and WaveNet) and Mortal Kombat Trilogy
+(Backport, 2026-12-15), RC1, are in HBMAME's merged `umk3.zip` (289.8), which goes in
+`games/hbmame`. Mortal Kombat Trilogy (Backport, 2026-12-20), RC2, needs only the hack's own
+`mk3trlgy.zip`, which you build with its kit ([arcadepatches.com](https://arcadepatches.com/mk-trilogy/)):
+take the one in the kit's `mister/games/mame` folder and put it in `games/hbmame`. RC1 and RC2 need a 64 MB
+or 128 MB SDRAM module (see [Ultimate Mortal Kombat 3](docs/Ultimate-Mortal-Kombat-3.md#mortal-kombat-trilogy-arcade-backport)).
 
 ## Credits and references
 
@@ -96,6 +101,9 @@ is an HBMAME set (289.4): its zip goes in `games/hbmame`.
   [MiSTer-CRT-Adjust](https://github.com/rmonic79/MiSTer-CRT-Adjust)
 - ppriest: [MiSTer-CoreSkill](https://github.com/ppriest/MiSTer-CoreSkill),
   the arcade core guidance used while developing and checking this core
+- Mortal Kombat Trilogy (Arcade Backport): the arcade backport of Midway's
+  Mortal Kombat Trilogy to the Wolf Unit is by Steve Gordon (the game's own
+  credits); the core runs the hack's ROMs as released
 
 ### Cheat credits
 
