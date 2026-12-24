@@ -30,7 +30,7 @@ the codes, the full lists.
 | Sound Options (attract sound never lowered) | Yes | Yes | - | Yes | - | - |
 | Cheats (MAME's, and on UMK3 four of the core's own, in the Cheats menu) | up to 15 | up to 25 | up to 42 | 9 | up to 38 | 16 |
 | Secret Code List | - | - | - | 161 players, 25 codes | up to 40 players, 47 NBA players, 13 codes | - |
-| Patched ROM option | - | Spear Voice Fix | - | - | - | - |
+| Patched program (always on) | - | Spear Voice Fix | - | - | - | - |
 
 ## Core-wide
 
@@ -50,7 +50,8 @@ extras below.
 | Start, Coin, Test, Pause | On every controller, after each game's own buttons | Controller |
 | Windows over the game | The Move List and the Secret Code List are drawn over the paused game on its own logo, and left and right on a controller turn the page; four games use them | OSD |
 | Merged ROM sets | One zip per game holds every revision and every MRA falls back to it (NBA Maximum Hangtime runs from nbahangt.zip) | ROM folder |
-| HBMAME hacks | The Ultimate Mortal Kombat 3 hack Plus runs from HBMAME's merged `umk3.zip` in `games/hbmame` | ROM folder |
+| HBMAME hacks | The Ultimate Mortal Kombat 3 hacks Plus, Juggernauts, Tournament Edition and WaveNet, and Mortal Kombat Trilogy (Arcade Backport, RC1; Build 119), run from HBMAME's merged `umk3.zip` in `games/hbmame`; Trilogy's RC2 from the hack's own `mk3trlgy.zip` in `games/mame` (Build 123) | ROM folder |
+| Sets bigger than 32 MB | Mortal Kombat Trilogy (Arcade Backport) is 44 MB in the core: it uses a 64 MB or 128 MB SDRAM module's second 32 MB. On a 32 MB module the OSD says so and the game does not start. Every other set fits in 32 MB, as before | SDRAM module |
 
 ## Mortal Kombat 3
 
@@ -78,21 +79,32 @@ Move List for 23 fighters, the Auto Finishing Moves, Fixed AI Difficulty, Sound 
 and Cheats (25 on rev 1.2, 18 on rev 1.1 and 1.0). The HBMAME hack Plus runs too:
 with the EJB Menu, the Kombat Kodes and 15 more of its own, its own three
 Ultimate Kombat Kodes, a Move List of its own for 25 fighters, the Auto Finishing Moves, Fixed AI
-Difficulty and Sound Options, and no Cheats (see
-[ROM hacks](Ultimate-Mortal-Kombat-3.md#rom-hacks-hbmame)).
+Difficulty and Sound Options, and no Cheats. Three more HBMAME hacks run
+with the extras their programs kept: Juggernauts v1.0, Tournament Edition
+2.0.042 and WaveNet (see
+[ROM hacks](Ultimate-Mortal-Kombat-3.md#rom-hacks-hbmame)); from Build 113
+the OSD does not show what they lack (Cheats, the Ultimate Kombat Kodes, and
+on WaveNet Open EJB Menu), and their Auto Finishing Moves wait for the move's
+distance as on the stock sets. Mortal Kombat
+Trilogy (Arcade Backport, RC1 and, from Build 117, RC2), a hack built on UMK3
+by Steve Gordon, runs with Fixed AI Difficulty, Attract Sound and 19 of UMK3's cheats so far (Build
+104), the Spear Voice Fix (Build 108, the voice only) and a Move List of its
+own (Build 110, 35 pages over its title screen); it needs a 64 MB or 128 MB
+SDRAM module (see
+[Mortal Kombat Trilogy](Ultimate-Mortal-Kombat-3.md#mortal-kombat-trilogy-arcade-backport)).
 [Details](Ultimate-Mortal-Kombat-3.md).
 
 | Extra | What it does | Where in the OSD |
 |---|---|---|
 | Open EJB Menu (Attract Mode) | Enters the developers' test menu code for you in attract mode (the OSD notes it as the Hidden Alternate Test Menu): extra audits, the full credits, the "Penacho/Miller" Galaga-style game, the hidden characters on and off and a fatality demonstration | Extras |
-| Spear Voice Fix | Off by default; changing it restarts the game. Scorpion's "Get over here!" and "Come here!" no longer cut off after "Get ov..." when the spear's blood sounds come (the game's own sound priority does it, the same on the original PCB). The same patched program copy gives the EJB menu back the Character Endings item UMK3 left out, and each ending shows its story before the cast roll | Sound Options |
+| Spear Voice Fix | Always on (Build 112; it was an option, Off by default). Scorpion's "Get over here!" and "Come here!" no longer cut off after "Get ov..." when the spear's blood sounds come (the game's own sound priority does it, the same on the original PCB). The same patched program copy gives the EJB menu back the Character Endings item UMK3 left out, and each ending shows its story before the cast roll | - (not an option) |
 | Kombat Kodes | 47 kodes entered on the VS screen: 18 Fight, 4 Round 1 Winner Battles and 9 Messages, all on the Fight and Messages page, and 16 Kombat Zone (the fight's stage) on the Kombat Zone page. Pick one in a two-player game and the core presses the buttons at the next VS screen. Clear Kombat Kode, on the Kombat Kodes page, drops a kode that is still waiting. UMK3 Plus has all of them and 15 more of its own (Life Bars like a boss, three more Kombat Zones, uppercuts, Kolorful, Bloody, Doge and Kritical Kombat and more), and its 444-444 is the original Randper Kombat: they are on the Plus VS Kodes page, one button each, which the Kombat Kodes page links to | Extras, Kombat Kodes, Plus VS Kodes |
 | Ultimate Kombat Kodes | Mileena (22264-22264), Ermac (12344-44321) and Classic Sub-Zero (81835-81835), entered on the game-over screen; the game unlocks the fighter and keeps it in its CMOS. UMK3 Plus has its own three: Chameleon (78737-87465), Super Sub-Zero (53555-04552) and Triborg (82796-67984) | Extras, Kombat Kodes |
 | Move List | All 23 fighters, the hidden ones too: special moves with Shang Tsung's morphs, and finishing moves with the input and the distance to stand at, over the UMK3 logo; the game waits while it is up, and left and right choose the fighter. UMK3 Plus has a list of its own: 25 fighters | Extras |
 | Auto Finishing Moves | Pick the fighter and a move any time during a fight to set it; at the winner's FINISH HIM, once the loser stands dizzy and the winner at the move's distance (Build 89), the core enters it on the winner's controls, turned to the side the winner faces: Fatalities, Stage Fatality (Subway, The Pit 3, Bell Tower, Scorpion's Lair), Friendship, Babality, the Mercy (entered for whoever won) and Animality, listed in that order. "Clear the set move" drops it | Extras, Auto Finishing Moves |
 | Fixed AI Difficulty | Holds the CPU opponent at one of the game's ten levels, 0 (easiest) to 9, from the first fight to the last; Off (the default) is the game's own curve, which gets harder as you win. Set it before you press Start | Extras |
 | Sound Options | Attract Sound: Default or Always On. The game turns its attract mode's sound down for good after three trips through its attract screens (about 8 minutes), until a coin goes in; Default is the game's own way (the default), Always On keeps the sound from ever being turned down. Read at reset (the page says "Reset to Apply Changes"); needs the Attract Sound DIP (Dip Switches) On | Sound Options |
-| Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Infinite Fatality Time, Always Play Galaxian, No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery, and on rev 1.2 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Hiddens on Char Select, Single Opponent Endurance, Always Krispy! Easter Egg and Bloody Floors; and four of the core's own, in every revision: Enable Mileena, Enable Ermac and Enable Classic Sub-Zero (each hidden character unlocked on its own, as the game's own unlock does) and Play as Human Smoke. Off in the test menus. Not on UMK3 Plus: the item is not shown | Extras, Cheats |
+| Cheats | MAME's cheats: infinite energy and turbo and Drain all Energy Now! for each player, Infinite Time, Infinite Fatality Time, Always Play Galaxian, No Powerbars, No Throwing, No Blocking, Unlimited Run, Fast Uppercut Recovery, and on rev 1.2 also Hit Anywhere, No Friend/Babality Limits, Animality Needs No Mercy, Hiddens on Char Select, Single Opponent Endurance, Always Krispy! Easter Egg and Bloody Floors; and four of the core's own, in every revision: Enable Mileena, Enable Ermac and Enable Classic Sub-Zero (each hidden character unlocked on its own, as the game's own unlock does) and Play as Human Smoke. Off in the test menus. Not on UMK3 Plus, Juggernauts, Tournament Edition or WaveNet: the item is not shown (Build 113 for the last three) | Extras, Cheats |
 
 ## WWF WrestleMania
 
