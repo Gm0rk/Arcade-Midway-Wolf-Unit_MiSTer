@@ -1,0 +1,177 @@
+<misterromdescription>
+	<name>Mortal Kombat Trilogy (Backport, 2026-12-20)</name>
+	<mratimestamp>20261223</mratimestamp>
+	<setname>mk3trlgy</setname>
+	<year>1996</year>
+	<manufacturer>Midway</manufacturer>
+	<category>Fighter / Versus</category>
+	<rbf>Arcade-Midway-Wolf-Unit</rbf>
+	<remark>2 players</remark>
+	<!-- Arcade backport of Mortal Kombat Trilogy to the Wolf Unit, RC2: Steve Gordon (the game's credits). -->
+	<!-- Needs a 64 MB or 128 MB SDRAM module: the set is 44 MB in the core. -->
+	<buttons names="High Punch,Low Punch,High Kick,Low Kick,Block,Run,Start,Coin,Test,Pause" default="Y,B,X,A,R,L,Start,Select,-,-"/>
+	<romstruct>
+0x0000000 program, top MB (CPU FF800000-FFFFFFFF)
+0x0100000 DCS sound ROMs U2-U5 (MAME region bytes 0, 2, 4, ...)
+0x0500000 zeros (the security PIC's place, 8 KB)
+0x0502000 graphics slots 0-5 (4 MB each)
+0x1D02000 program, lower MB (CPU FF000000-FF7FFFFF)
+0x1E02000 program, top MB again, with the Spear Voice Fix patch (the core runs it)
+0x1F02000 zeros up to 32 MB (main RAM)
+0x2000000 graphics slots 6 and 7 (the SDRAM's second 32 MB)
+0x2800000 DCS sound ROMs U6-U9
+	</romstruct>
+	<rom index="1">
+		<part>01 00 01 02 03 04 05 08 09 FF 01 0F 96 60 00 00 27 62 A4 C2 01 00 C0 00 00 00 00 00</part>
+		<part repeat="0x40C">00</part>
+		<part>81 0E 00 14 03 00</part>
+	</rom>
+	<!-- the mk3trlgy.zip the hack's kit makes (the one in its mister folder): games/mame or games/hbmame -->
+	<rom index="0" zip="mk3trlgy.zip|/hbmame/mk3trlgy.zip|/hbmame/umk3.zip" md5="345ab7be4d466c2617118cb38c5f0520">
+		<!-- program, top MB (CPU FF800000-FFFFFFFF): the upper half of each chip -->
+		<interleave output="16">
+			<part crc="b4af27b0" name="mk3trlgy/mk3trlgy.u54" offset="0x80000" length="0x80000" map="01"/>
+			<part crc="f8bc5fda" name="mk3trlgy/mk3trlgy.u63" offset="0x80000" length="0x80000" map="10"/>
+		</interleave>
+		<!-- DCS sound ROMs U2-U5 -->
+		<part crc="4bcc5351" name="mk3trlgy/l2.0_mortal_kombat_3_u2_ultimate.u2"/>
+		<part crc="856fe411" name="mk3trlgy/l1_mortal_kombat_3_u3_music_spch.u3"/>
+		<part crc="428a406f" name="mk3trlgy/l1_mortal_kombat_3_u4_music_spch.u4"/>
+		<part crc="3b98a09f" name="mk3trlgy/l1_mortal_kombat_3_u5_music_spch.u5"/>
+		<!-- the security PIC's place: zeros, the core does not read it -->
+		<part repeat="0x2000">00</part>
+		<!-- graphics slots 0-5 -->
+		<interleave output="32">
+			<part crc="79b94667" name="mk3trlgy/l1_mortal_kombat_3_u133_game_rom.u133" map="0001"/>
+			<part crc="13e95228" name="mk3trlgy/l1_mortal_kombat_3_u132_game_rom.u132" map="0010"/>
+			<part crc="41001e30" name="mk3trlgy/l1_mortal_kombat_3_u131_game_rom.u131" map="0100"/>
+			<part crc="49379dd7" name="mk3trlgy/l1_mortal_kombat_3_u130_game_rom.u130" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="a8b41803" name="mk3trlgy/l1_mortal_kombat_3_u129_game_rom.u129" map="0001"/>
+			<part crc="b410d72f" name="mk3trlgy/l1_mortal_kombat_3_u128_game_rom.u128" map="0010"/>
+			<part crc="bd985be7" name="mk3trlgy/l1_mortal_kombat_3_u127_game_rom.u127" map="0100"/>
+			<part crc="e7c32cf4" name="mk3trlgy/l1_mortal_kombat_3_u126_game_rom.u126" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="9a52227e" name="mk3trlgy/l1_mortal_kombat_3_u125_game_rom.u125" map="0001"/>
+			<part crc="5c750ebc" name="mk3trlgy/l1_mortal_kombat_3_u124_game_rom.u124" map="0010"/>
+			<part crc="f0ab88a8" name="mk3trlgy/l1_mortal_kombat_3_u123_game_rom.u123" map="0100"/>
+			<part crc="9b87cdac" name="mk3trlgy/l1_mortal_kombat_3_u122_game_rom.u122" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="cc4b95db" name="mk3trlgy/umk-u121.bin" map="0001"/>
+			<part crc="1c8144cd" name="mk3trlgy/umk-u120.bin" map="0010"/>
+			<part crc="5f10c543" name="mk3trlgy/umk-u119.bin" map="0100"/>
+			<part crc="de0c4488" name="mk3trlgy/umk-u118.bin" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="685f439b" name="mk3trlgy/mk3trlgy.u117" map="0001"/>
+			<part crc="c01ad967" name="mk3trlgy/mk3trlgy.u116" map="0010"/>
+			<part crc="690c7ee9" name="mk3trlgy/mk3trlgy.u115" map="0100"/>
+			<part crc="03833589" name="mk3trlgy/mk3trlgy.u114" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="99d74a1e" name="mk3trlgy/umk-u113.bin" map="0001"/>
+			<part crc="b5a46488" name="mk3trlgy/umk-u112.bin" map="0010"/>
+			<part crc="a87523c8" name="mk3trlgy/umk-u111.bin" map="0100"/>
+			<part crc="0038f205" name="mk3trlgy/umk-u110.bin" map="1000"/>
+		</interleave>
+		<!-- program, lower MB (CPU FF000000-FF7FFFFF): the lower half of each chip -->
+		<interleave output="16">
+			<part crc="b4af27b0" name="mk3trlgy/mk3trlgy.u54" offset="0x0" length="0x80000" map="01"/>
+			<part crc="f8bc5fda" name="mk3trlgy/mk3trlgy.u63" offset="0x0" length="0x80000" map="10"/>
+		</interleave>
+		<!-- program, top MB again, patched below: the core runs it (Spear Voice Fix) -->
+		<interleave output="16">
+			<part crc="b4af27b0" name="mk3trlgy/mk3trlgy.u54" offset="0x80000" length="0x80000" map="01"/>
+			<part crc="f8bc5fda" name="mk3trlgy/mk3trlgy.u63" offset="0x80000" length="0x80000" map="10"/>
+		</interleave>
+		<patch offset="0x1E7168C">5F 71</patch>
+		<patch offset="0x1E71690">6F 71</patch>
+		<!-- zeros up to 32 MB (main RAM is at 0x1F80000) -->
+		<part repeat="0xFE000">00</part>
+		<!-- graphics slots 6 and 7, in the SDRAM's second 32 MB (64 MB or 128 MB module) -->
+		<interleave output="32">
+			<part crc="cba21901" name="mk3trlgy/mk3trlgy.u109" map="0001"/>
+			<part crc="3865b501" name="mk3trlgy/mk3trlgy.u108" map="0010"/>
+			<part crc="ce026271" name="mk3trlgy/mk3trlgy.u107" map="0100"/>
+			<part crc="61b0e9da" name="mk3trlgy/mk3trlgy.u106" map="1000"/>
+		</interleave>
+		<interleave output="32">
+			<part crc="bd7b9467" name="mk3trlgy/mk3trlgy.u105" map="0001"/>
+			<part crc="5160673f" name="mk3trlgy/mk3trlgy.u104" map="0010"/>
+			<part crc="16b519a5" name="mk3trlgy/mk3trlgy.u103" map="0100"/>
+			<part crc="389e6c48" name="mk3trlgy/mk3trlgy.u102" map="1000"/>
+		</interleave>
+		<!-- DCS sound ROMs U6-U9 -->
+		<part crc="74450131" name="mk3trlgy/mk3trlgy.u6"/>
+		<part crc="4636f7e8" name="mk3trlgy/mk3trlgy.u7"/>
+		<part crc="b2df249d" name="mk3trlgy/mk3trlgy.u8"/>
+		<part crc="956bac74" name="mk3trlgy/mk3trlgy.u9"/>
+	</rom>
+	<nvram index="2" size="49152"/>
+	<cheats size="8" max="16">
+		<cheat name="Always Krispy! Easter Egg">
+			22FA FA0F 0003 FFFF
+			36FA FA0F 0003 FFFF
+		</cheat>
+		<cheat name="Always Play Galaxian">
+			2E62 1000 6400 FF00
+		</cheat>
+		<cheat name="Animality Needs No Mercy">
+			B162 1000 0100 FF00
+		</cheat>
+		<cheat name="Bloody Floors">
+			DD2D FB0F 0001 FFFF
+		</cheat>
+		<cheat name="Fast Uppercut Recovery">
+			BE62 1000 0100 FF00
+		</cheat>
+		<cheat name="Infinite Fatality Time">
+			2B13 F80F F2C0 FFFF
+		</cheat>
+		<cheat name="Infinite Time">
+			D60D F80F D7C0 FFFF
+			D70D F80F 0003 FFFF
+		</cheat>
+		<cheat name="No Blocking">
+			B062 1000 0100 FF00
+		</cheat>
+		<cheat name="No Friend/Babality Limits">
+			4962 1000 0000 FFFF
+			4A62 1000 0000 FFFF
+		</cheat>
+		<cheat name="No Powerbars">
+			1262 1000 0000 FF00
+		</cheat>
+		<cheat name="No Throwing">
+			AE62 1000 0100 FF00
+		</cheat>
+		<cheat name="P1 Drain all Energy Now!">
+			A660 1080 0000 FF00
+		</cheat>
+		<cheat name="P1 Infinite Energy">
+			A660 1000 A600 FF00
+		</cheat>
+		<cheat name="P1 Infinite Turbo">
+			A760 1000 3000 FF00
+		</cheat>
+		<cheat name="P2 Drain all Energy Now!">
+			6161 1080 0000 FF00
+		</cheat>
+		<cheat name="P2 Infinite Energy">
+			6161 1000 A600 FF00
+		</cheat>
+		<cheat name="P2 Infinite Turbo">
+			6261 1000 3000 FF00
+		</cheat>
+		<cheat name="Single Opponent Endurance">
+			D209 F80F 0BC0 FFFF
+			2C0C F80F 0BC0 FFFF
+		</cheat>
+		<cheat name="Unlimited Run">
+			BF62 1000 0100 FF00
+		</cheat>
+	</cheats>
+</misterromdescription>
