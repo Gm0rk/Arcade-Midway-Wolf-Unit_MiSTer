@@ -50,7 +50,7 @@ extras below.
 | Start, Coin, Test, Pause | On every controller, after each game's own buttons | Controller |
 | Windows over the game | The Move List and the Secret Code List are drawn over the paused game on its own logo, and left and right on a controller turn the page; four games use them | OSD |
 | Merged ROM sets | One zip per game holds every revision and every MRA falls back to it (NBA Maximum Hangtime runs from nbahangt.zip) | ROM folder |
-| HBMAME hacks | The Ultimate Mortal Kombat 3 hacks Plus, Juggernauts, Tournament Edition and WaveNet, and Mortal Kombat Trilogy (Arcade Backport, RC1; Build 119), run from HBMAME's merged `umk3.zip` in `games/hbmame`; Trilogy's RC2 from the hack's own `mk3trlgy.zip` in `games/mame` (Build 123) | ROM folder |
+| HBMAME hacks | The Ultimate Mortal Kombat 3 hacks Plus, Juggernauts, Tournament Edition and WaveNet, and Mortal Kombat Trilogy (Arcade Backport, RC1; Build 119), run from HBMAME's merged `umk3.zip` (289.8) in `games/hbmame`; Trilogy's RC2 from the hack's own `mk3trlgy.zip` in `games/hbmame` (Build 123) | ROM folder |
 | Sets bigger than 32 MB | Mortal Kombat Trilogy (Arcade Backport) is 44 MB in the core: it uses a 64 MB or 128 MB SDRAM module's second 32 MB. On a 32 MB module the OSD says so and the game does not start. Every other set fits in 32 MB, as before | SDRAM module |
 
 ## Mortal Kombat 3
